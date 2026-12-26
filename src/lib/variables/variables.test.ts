@@ -5,6 +5,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { Db } from "@/db";
 import * as schema from "@/db/schema";
+import { removeAddon, saveAddon } from "@/lib/addons";
+import { findProvider } from "@/lib/addons/catalog";
 import { runTool, type Workspace } from "@/lib/runs/tools";
 
 import { deleteVariable, listVariables, projectEnv, saveVariables } from "./index";
@@ -61,13 +63,29 @@ describe("stored variables", () => {
     await saveVariables(db, projectId, [{ name: "MODE", value: "test", secret: false }]);
     expect(JSON.stringify(await db.select().from(schema.projectVariables))).not.toContain("hunter2");
     expect(await listVariables(db, projectId)).toEqual([
-      { name: "MODE", secret: false, value: "test" }, { name: "TOKEN", secret: true, value: null },
+      { name: "MODE", reach: null, secret: false, value: "test" }, { name: "TOKEN", reach: null, secret: true, value: null },
     ]);
     const { env, scrub } = await projectEnv(db, projectId);
     expect(env).toEqual(["MODE=test", "TOKEN=hunter2hunter2"]);
     expect(scrub("test hunter2hunter2")).toBe("test [secret TOKEN]");
     await deleteVariable(db, projectId, "TOKEN");
     expect((await projectEnv(db, projectId)).env).toEqual(["MODE=test"]);
+  });
+
+  it("keeps an add-on's secret keys from agents, and gives them to the preview only when asked", async () => {
+    const stripe = findProvider("stripe")!;
+    await saveAddon(db, projectId, stripe, { STRIPE_PUBLISHABLE_KEY: "pk_test_1", STRIPE_SECRET_KEY: "sk_test_hidden" }, false);
+    const agents = await projectEnv(db, projectId);
+    expect(agents.env).toContain("STRIPE_PUBLISHABLE_KEY=pk_test_1");
+    expect(agents.names).not.toContain("STRIPE_SECRET_KEY");
+    expect(agents.scrub("sk_test_hidden")).toBe("[secret STRIPE_SECRET_KEY]");
+    expect((await projectEnv(db, projectId, { preview: true })).names).not.toContain("STRIPE_SECRET_KEY");
+    // Saving again with nothing typed changes only where the key goes.
+    await saveAddon(db, projectId, stripe, {}, true);
+    expect((await projectEnv(db, projectId, { preview: true })).env).toContain("STRIPE_SECRET_KEY=sk_test_hidden");
+    expect((await projectEnv(db, projectId)).names).not.toContain("STRIPE_SECRET_KEY");
+    await removeAddon(db, projectId, stripe);
+    expect((await projectEnv(db, projectId)).names).not.toContain("STRIPE_PUBLISHABLE_KEY");
   });
 
   it("gives shell commands the environment and scrubs their output", async () => {
