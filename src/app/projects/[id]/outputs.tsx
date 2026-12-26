@@ -8,6 +8,7 @@ import { flash, flashable } from "@/lib/hardware/flash";
 import { problem } from "@/lib/ui/problem";
 import { scoped } from "@/lib/ui/scope";
 import type { Outputs } from "@/sandbox/outputs";
+import { IosBuilds } from "./ios";
 import { SigningKey, useSigning } from "./signing";
 
 const size = (bytes: number) =>
@@ -78,6 +79,7 @@ export function OutputsPanel({ projectId, scope, active }: { projectId: string; 
       {error && <p role="alert" className="text-destructive">{tr(error)}</p>}
       {outputs && !outputs.files.length && <p className="text-muted-foreground"><T k="Nothing built yet." /></p>}
       {signing.enabled && <SigningKey signing={signing} />}
+      <IosBuilds projectId={projectId} scope={scope} active={active} />
       {outputs?.folders.map((folder) => (
         <section key={folder} className="bg-card rounded-lg border">
           <h3 className="flex items-center gap-2 border-b px-3 py-2 font-medium">

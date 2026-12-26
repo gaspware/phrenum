@@ -28,7 +28,7 @@ export const VIEWS = [
   {
     id: "outputs", label: msg("outputs"),
     // Apps, games, hardware and notebooks: what gets built into a file to take away.
-    fits: any(/\.(ipynb|ino|kt|swift|csproj|apk|aab|hex|uf2)$|(^|\/)(outputs|dist|release)\/|(^|\/)(platformio\.ini|CMakeLists\.txt|Makefile|Cargo\.toml|go\.mod|pyproject\.toml|build\.gradle(\.kts)?|pubspec\.yaml|eas\.json|tauri\.conf\.json|capacitor\.config\.\w+|project\.godot)$/),
+    fits: any(/\.(ipynb|ino|kt|swift|csproj|apk|aab|hex|uf2)$|(^|\/)(outputs|dist|release)\/|(^|\/)(platformio\.ini|CMakeLists\.txt|Makefile|Cargo\.toml|go\.mod|pyproject\.toml|build\.gradle(\.kts)?|pubspec\.yaml|eas\.json|tauri\.conf\.json|capacitor\.config\.\w+|project\.godot|Podfile|project\.pbxproj|app\.config\.[jt]s)$/),
   },
   {
     id: "addons", label: msg("add-ons"),
