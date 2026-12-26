@@ -1,5 +1,5 @@
 {
-  "id": "53100ca7-67f9-4621-b3cd-9807d6107098",
+  "id": "0a3f34ea-d083-43c0-8702-d46fb5d88ee6",
   "prevId": "5cd7f3b4-3430-42db-a69b-4677cf183ed1",
   "version": "7",
   "dialect": "postgresql",
@@ -2198,6 +2198,87 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.library_items": {
+      "name": "library_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "for_shared": {
+          "name": "for_shared",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "library_items_user_id_users_id_fk": {
+          "name": "library_items_user_id_users_id_fk",
+          "tableFrom": "library_items",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "library_items_userId_title_unique": {
+          "name": "library_items_userId_title_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "title"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.live_apps": {
       "name": "live_apps",
       "schema": "",
@@ -3788,6 +3869,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
+        },
+        "practice_packs": {
+          "name": "practice_packs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "done_rules": {
           "name": "done_rules",
@@ -5958,12 +6046,6 @@
         "locale": {
           "name": "locale",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "home_pins": {
-          "name": "home_pins",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
