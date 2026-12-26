@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0
+## 1.2.0 (2026-12-26)
 
 - **Proton Lumo**: a model provider (Lumo API key) and, with `lumo` in `TERMINAL_AGENTS`, the Lumo Code terminal agent.
 - **Update notice** says how to upgrade your kind of install: Coolify (with the branch to pick), published images or source.
