@@ -7,6 +7,7 @@ import { getT } from "@/lib/i18n/server";
 import { AppHeader } from "@/components/app-header";
 import { Alert, Card, field, OWNER_PAGES, Page, Tabs } from "@/components/page";
 import { SettingsSections } from "@/components/settings-sections";
+import { ShowTipsAgain } from "@/components/tip";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { countModels, discoverModels } from "@/lib/agents/discovery";
@@ -171,6 +172,10 @@ export default async function AccountSettings({ searchParams }: PageProps<"/sett
             <Button asChild size="sm" variant="outline"><a href="/settings/security"><T k="Passwords, passkeys, two-factor" /></a></Button>
           </Card>
           <Language chosen={user.locale} />
+          <Card className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold"><T k="Tips" /></h2>
+            <ShowTipsAgain />
+          </Card>
           <Computers initial={await listRunners(getDb(), user.id)} origin={appUrl("").toString().replace(/\/$/, "")} version={VERSION} />
           <ApiTokens initial={await listApiTokens(getDb(), user.id)} origin={appUrl("").toString().replace(/\/$/, "")} />
         </div>

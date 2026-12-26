@@ -13,6 +13,7 @@ import { feedbackIdeas, projects } from "@/db/schema";
 import { BAD_ADDRESS, listApps } from "@/lib/apps";
 import { latestRelease } from "@/lib/apps/release";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { listPins } from "@/lib/home";
 import { listInbox } from "@/lib/inbox";
 import { readInsights } from "@/lib/insights";
 
@@ -32,6 +33,7 @@ export default async function Apps({ searchParams }: PageProps<"/apps">) {
     listInbox(db, user.id),
     searchParams,
   ]);
+  const pins = await listPins(db, user.id);
   const releases = await Promise.all(apps.map((app) => latestRelease(db, user.id, app.project)));
   const feedback = await Promise.all(apps.map(async (app) => ({
     visits: (await readInsights(db, app.projectId)).visits,
@@ -61,7 +63,15 @@ export default async function Apps({ searchParams }: PageProps<"/apps">) {
               <Link className="underline" href={`/projects/${app.projectId}/ideas`}><T k="New ideas: {waiting}" v={{ waiting: feedback[i].waiting }} /></Link>
             </p>
             {app.lastCheckedAt && <p className="text-muted-foreground"><T k="{lastStatus}, {a1} UTC" v={{ lastStatus: app.lastStatus, a1: when.format(app.lastCheckedAt) }} /></p>}
-            <form method="post" action="/api/apps">
+            <form method="post" action="/api/home" className="mr-2 inline-block">
+              <input type="hidden" name="pin" value={`app:${app.projectId}`} />
+              <input type="hidden" name="pinned" value={pins.includes(`app:${app.projectId}`) ? "0" : "1"} />
+              <input type="hidden" name="back" value="apps" />
+              <Button type="submit" size="sm" variant="outline">
+                {pins.includes(`app:${app.projectId}`) ? <T k={"Unpin from the home screen"} /> : <T k={"Pin to the home screen"} />}
+              </Button>
+            </form>
+            <form method="post" action="/api/apps" className="inline-block">
               <input type="hidden" name="project" value={app.projectId} />
               <Button type="submit" size="sm" variant="outline" name="remove" value="1"><T k="Stop checking" /></Button>
             </form>
