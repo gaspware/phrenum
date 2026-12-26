@@ -102,15 +102,19 @@ function Thread({ comments }: { comments: Comment[] }) {
   ));
 }
 
+/** The states to filter by, as the buttons name them. */
+const STATES: Record<string, string> = { open: msg("Still open"), closed: msg("Closed") };
+
 function Toggle({ options, value, onChange }: { options: string[]; value: string; onChange: (value: string) => void }) {
+  const tr = useT();
   return (
     <div className="flex gap-1">
       {options.map((option) => (
         <Button
           key={option} type="button" size="sm" variant={value === option ? "secondary" : "ghost"}
-          aria-pressed={value === option} className="capitalize" onClick={() => onChange(option)}
+          aria-pressed={value === option} onClick={() => onChange(option)}
         >
-          {option}
+          {tr(STATES[option])}
         </Button>
       ))}
     </div>
@@ -313,6 +317,7 @@ function PullView({ hub, number, onBack, ...props }: Props & { hub: HubHandle; n
 }
 
 export function Pulls(props: Props) {
+  const tr = useT();
   const hub = useHub(props);
   const [state, setState] = useState("open");
   const [number, setNumber] = useState<number>();
@@ -322,7 +327,7 @@ export function Pulls(props: Props) {
     <div className="space-y-2">
       <Toggle options={["open", "closed"]} value={state} onChange={setState} />
       {hub.status}
-      {!pulls ? <p className={muted}><T k="Loading…" /></p> : !pulls.length ? <p className={muted}><T k="No {state} pull requests." v={{ state: state }} /></p> : (
+      {!pulls ? <p className={muted}><T k="Loading…" /></p> : !pulls.length ? <p className={muted}>{tr(state === "open" ? msg("No open pull requests.") : msg("No closed pull requests."))}</p> : (
         <ul className={card}>
           {pulls.map((pull) => (
             <li key={pull.number}>

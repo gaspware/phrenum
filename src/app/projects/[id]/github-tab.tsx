@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useState } from "react";
 
 import { msg } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
@@ -9,10 +9,8 @@ import { cn } from "@/lib/utils";
 
 import { Alerts, ChecksAndBranches, Issues, Pulls } from "./hub";
 import { useForgeName } from "./forge";
-import { Publish } from "./publish";
-import { Releases } from "./releases";
 
-const SECTIONS = [msg("This task"), msg("Pull requests"), msg("Issues"), msg("Checks & branches"), msg("Releases"), msg("Security")] as const;
+const SECTIONS = [msg("Pull requests"), msg("Issues"), msg("Checks & branches"), msg("Security")] as const;
 
 const POLL_MS = 60_000;
 
@@ -40,11 +38,10 @@ export function useGitHubAlert(projectId: string, scope: string) {
   return alert;
 }
 
-export function GitHubTab(props: ComponentProps<typeof Publish>) {
+export function GitHubTab({ projectId, scope, active }: { projectId: string; scope: string; active: boolean }) {
   const tr = useT();
   const forge = useForgeName();
-  const [section, setSection] = useState<(typeof SECTIONS)[number]>("This task");
-  const { projectId, scope, active } = props;
+  const [section, setSection] = useState<(typeof SECTIONS)[number]>("Pull requests");
   return (
     <div className="space-y-3">
       <nav aria-label={tr("{forge} sections", { forge: forge })} className="flex gap-1 overflow-x-auto">
@@ -57,15 +54,11 @@ export function GitHubTab(props: ComponentProps<typeof Publish>) {
           </button>
         ))}
       </nav>
-      <div className={section === "This task" ? undefined : "hidden"}>
-        <Publish {...props} active={active && section === "This task"} />
-      </div>
-      {active && section !== "This task" && (
+      {active && (
         <div className="mx-auto w-full max-w-3xl">
           {section === "Pull requests" && <Pulls projectId={projectId} scope={scope} />}
           {section === "Security" && <Alerts projectId={projectId} scope={scope} />}
           {section === "Issues" && <Issues projectId={projectId} scope={scope} />}
-          {section === "Releases" && <Releases projectId={projectId} scope={scope} />}
           {section === "Checks & branches" && <ChecksAndBranches projectId={projectId} scope={scope} />}
         </div>
       )}

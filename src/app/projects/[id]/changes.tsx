@@ -189,7 +189,7 @@ function RepositoryChanges({ projectId, scope, active, reviewable, repo }: Props
       });
       setCommitting(false);
       if (!response) return;
-      setNotice(tr("Committed {commit}. Push it from the GitHub tab.", { commit: (await response.json()).commit }));
+      setNotice(tr("Committed {commit}. Press Ship to publish it.", { commit: (await response.json()).commit }));
       setMessage("");
       // A commit ends what can be undone.
       window.dispatchEvent(new Event(FILES_CHANGED));

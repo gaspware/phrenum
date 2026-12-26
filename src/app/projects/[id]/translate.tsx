@@ -81,7 +81,7 @@ export function TranslatePanel({ projectId, scope, active, chat }: { projectId: 
       {sets?.map((set) => (
         <section key={set.id} className="bg-card space-y-2 rounded-lg border p-3">
           <h3 className="font-mono text-xs break-all">{set.id}</h3>
-          <p className="text-muted-foreground"><T k="{total} texts, written in {source}" v={{ total: set.total, source: set.source }} /></p>
+          <p className="text-muted-foreground"><T k="Texts: {total}. Written in {source}." v={{ total: set.total, source: set.source }} /></p>
           {set.languages.map(({ lang, missing }) => (
             <div key={lang} className="space-y-1">
               <div className="flex items-center gap-2">

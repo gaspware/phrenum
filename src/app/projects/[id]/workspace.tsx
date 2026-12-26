@@ -4,7 +4,7 @@ import { msg } from "@/lib/i18n";
 import { Brain, Bug, CalendarClock, FileCode, Inbox, Menu, Network, Rocket, Search, Settings, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { T, useT } from "@/lib/i18n/client";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -21,7 +21,7 @@ import { readStored, useStored, writeStored } from "@/lib/ui/stored";
 import { rememberVibe } from "@/lib/ui/vibe";
 import { VIEW_TIPS } from "@/lib/ui/tips";
 import { Tip } from "@/components/tip";
-import { VIEWS, viewFits, type ViewId } from "@/lib/ui/views";
+import { GROUPS, groupOf, VIEWS, viewFits, type GroupId, type ViewId } from "@/lib/ui/views";
 import { cn } from "@/lib/utils";
 
 import { Changes } from "./changes";
@@ -138,13 +138,29 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   const shown: ViewId = (offered as readonly ViewId[]).includes(view) ? view : "preview";
   /** Tabs that suit the project, and the open one. The rest wait under More. */
   const traits = listing && { paths: listing.paths, services };
-  const views = offered.filter((name) => (name as ViewId) !== "ship" && (vibe || name === shown || viewFits(name, traits) || (name === "ci" && ci.failures.length > 0)));
-  const unused = offered.filter((name) => name !== "ship" && !views.includes(name));
+  const fitting = (name: ViewId) => vibe || name === shown || viewFits(name, traits) || (name === "ci" && ci.failures.length > 0);
+  /** Vibe mode has few tabs, so it shows them all in one row. */
+  const groups = vibe ? [] : GROUPS.filter((g) => offered.some((name) => groupOf(name) === g.id));
+  const group = groupOf(shown);
+  const inRow = offered.filter((name) => name !== "ship" && (vibe || groupOf(name) === group));
+  const views = inRow.filter(fitting);
+  const unused = inRow.filter((name) => !fitting(name));
+  /** The tab last open in each group, which its button goes back to. */
+  const [lastIn, setLastIn] = useState<Partial<Record<GroupId, ViewId>>>({});
+  if (group && lastIn[group] !== shown) setLastIn({ ...lastIn, [group]: shown });
+  function openGroup(id: GroupId) {
+    const own = offered.filter((name) => groupOf(name) === id);
+    // The preview needs a button of its own on narrow screens, which hide its tab.
+    const narrow = !window.matchMedia("(min-width: 64rem)").matches;
+    const usable = own.filter((name) => !(narrow && name === "preview"));
+    setView(lastIn[id] ?? usable.find(fitting) ?? own[0]);
+  }
+  const marks = (name: ViewId) => <>{name === "plan" && hasPlan && " •"}{name === "github" && githubAlert && <span className="text-destructive" title={githubAlert}> •</span>}</>;
   // Mounted the first time it is opened, and kept.
   const [shipped, setShipped] = useState(false);
   if (shown === "ship" && !shipped) setShipped(true);
   const phoneTab = mobile === "chat" ? "chat" : shown === "ship" ? "ship" : "preview";
-  const viewName = (name: ViewId) => name === "github" ? forge : tr(VIEWS.find((v) => v.id === name)!.label);
+  const viewName = (name: ViewId) => name === "github" ? tr("Pull requests and issues") : tr(VIEWS.find((v) => v.id === name)!.label);
 
   const recentKey = `plenum:recent:${projectId}`;
   const recent = useStored<string[]>(recentKey, []);
@@ -299,6 +315,8 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
     "--claude": `${claudeWidth}px`,
   } as CSSProperties;
 
+  const inbox = waiting ? tr("Inbox ({waiting})", { waiting }) : tr("Inbox");
+
   const terminal = ready ? (
     <TerminalPanel key={scope} projectId={projectId} scope={scope} inputRef={terminalInput} agents={terminalAgents} agentFirst={terminalProject} />
   ) : <NoCheckout />;
@@ -328,31 +346,35 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
         >
           <T k="Vibe" />
         </Button>}
+        <span className="max-sm:hidden"><HeaderLink href="/inbox" icon={Inbox} count={waiting} compact>{inbox}</HeaderLink></span>
         <Button
-          type="button" size="sm" variant="ghost" className="lg:hidden" aria-label={tr("Menu")} aria-expanded={menu}
+          type="button" size="sm" variant="ghost" className="relative" aria-label={tr("Menu")} aria-expanded={menu} title={tr("Menu")}
           onClick={() => setMenu(!menu)}
         >
           <Menu aria-hidden />
+          {!!waiting && <span aria-hidden className="bg-primary absolute top-1 right-1.5 size-2 rounded-full sm:hidden" />}
         </Button>
-        {menu && <button type="button" aria-label={tr("Close menu")} className="fixed inset-0 z-30 lg:hidden" onClick={() => setMenu(false)} />}
+        <span className="max-lg:hidden"><StopAll everyone={serverOwner} /></span>
+        {menu && <button type="button" aria-label={tr("Close menu")} className="fixed inset-0 z-30" onClick={() => setMenu(false)} />}
         <div
           onKeyDown={(e) => e.key === "Escape" && setMenu(false)}
           className={cn(
-            "lg:static lg:flex lg:flex-row lg:items-center lg:gap-1 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none",
-            menu ? "bg-popover absolute top-full right-2 z-40 flex min-w-48 flex-col rounded-lg border p-1 shadow-lg max-lg:[&>*]:justify-start" : "hidden",
+            "bg-popover absolute top-full right-2 z-40 min-w-56 flex-col rounded-lg border p-1 shadow-lg [&>*]:justify-start",
+            menu ? "flex" : "hidden",
           )}
         >
+          {/* Narrow phones have no room for it beside the name. */}
+          <span className="flex sm:hidden"><HeaderLink href="/inbox" icon={Inbox}>{inbox}</HeaderLink></span>
           {!vibe && <CommandPalette />}
           {!vibe && <ShortcutsHelp />}
-          <HeaderLink href="/inbox" icon={Inbox} count={waiting}>{waiting ? tr("Inbox ({waiting})", { waiting }) : tr("Inbox")}</HeaderLink>
           <HeaderLink href="/search" icon={Search}>{tr("Search all projects")}</HeaderLink>
           <ThemeToggle label={tr("Theme")} />
           {!vibe && !terminalProject && owner && <HeaderLink href={`/projects/${projectId}/coordinator`} icon={Network}>{tr("Coordinator")}</HeaderLink>}
           {!vibe && !terminalProject && owner && <HeaderLink href={`/projects/${projectId}/schedules`} icon={CalendarClock}>{tr("Schedules")}</HeaderLink>}
           {!vibe && !terminalProject && owner && <HeaderLink href={`/projects/${projectId}/settings#memory`} icon={Brain}>{tr("Memory")}</HeaderLink>}
-          {!vibe && owner && <HeaderLink href={`/projects/${projectId}/reports`} icon={Bug}>{tr("Reports")}</HeaderLink>}
-          {owner && <HeaderLink href={`/projects/${projectId}/settings`} icon={Settings}>{tr("Settings")}</HeaderLink>}
-          <StopAll everyone={serverOwner} labelClass="lg:sr-only" />
+          {!vibe && owner && <HeaderLink href={`/projects/${projectId}/reports`} icon={Bug}>{tr("Reports, visitors and ideas")}</HeaderLink>}
+          {owner && <HeaderLink href={`/projects/${projectId}/settings`} icon={Settings}>{tr("Project settings")}</HeaderLink>}
+          <span className="flex lg:hidden"><StopAll everyone={serverOwner} labelClass="" /></span>
         </div>
       </header>
       {stopped && <Stopped mine={stopped.mine} />}
@@ -375,7 +397,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
               else if (name === "preview") setView("preview");
               else if (name === "editor" && view === "preview") setView("editor");
             }}
-            className="aria-current:border-primary aria-current:text-foreground text-muted-foreground flex-auto border-b-2 border-transparent px-1 py-2 text-sm font-medium capitalize"
+            className="aria-current:border-primary aria-current:text-foreground text-muted-foreground flex-auto border-b-2 border-transparent px-1 py-2 text-sm font-medium first-letter:uppercase"
           >
             {name === "editor" ? tr("Work") : tr(name)}
           </button>
@@ -406,6 +428,19 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
         )}
         <div className={cn(panel(mobile === "editor" || mobile === "preview" || (mobile === "terminal" && !terminalProject)), "flex-1")}>
           <section aria-label={vibe ? tr("App") : tr("Editor")} className={cn(panel(mobile === "editor" || mobile === "preview"), "@container flex-1")}>
+            {groups.length > 0 && (
+              <nav aria-label={tr("Tab groups")} className={cn("gap-1 overflow-x-auto px-2 pt-1.5", mobile === "preview" ? "hidden lg:flex" : "flex")}>
+                {groups.map(({ id, label }) => (
+                  <button
+                    key={id} type="button" aria-current={group === id || undefined} onClick={() => openGroup(id)}
+                    className="text-muted-foreground hover:text-foreground aria-current:bg-secondary aria-current:text-foreground min-h-8 shrink-0 rounded-md px-3 text-sm font-medium"
+                  >
+                    {id === "repo" ? forge : tr(label)}
+                    {offered.filter((name) => groupOf(name) === id && name !== shown).map((name) => <Fragment key={name}>{marks(name)}</Fragment>)}
+                  </button>
+                ))}
+              </nav>
+            )}
             <div className={cn("items-center border-b", vibe || mobile === "preview" ? "hidden" : "flex", vibe && "lg:flex")}>
             <div
               role="tablist" aria-label={vibe ? tr("App views") : tr("Editor views")} // On a phone, vibe mode's panel buttons already say the same.
@@ -422,11 +457,11 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
                 <button
                   key={name} type="button" role="tab" aria-selected={shown === name} tabIndex={shown === name ? 0 : -1} onClick={() => setView(name)}
                   className={cn(
-                    "aria-selected:border-primary aria-selected:text-foreground text-muted-foreground hover:text-foreground border-b-2 border-transparent px-2.5 py-2 text-sm font-medium capitalize lg:px-1.5 lg:@min-[52rem]:px-2.5",
+                    "aria-selected:border-primary aria-selected:text-foreground text-muted-foreground hover:text-foreground shrink-0 border-b-2 border-transparent px-2.5 py-2 text-sm font-medium whitespace-nowrap first-letter:uppercase",
                     name === "preview" && "max-lg:hidden",
                   )}
                 >
-                  {viewName(name)}{name === "plan" && hasPlan && " •"}{name === "github" && githubAlert && <span className="text-destructive" title={githubAlert}> •</span>}
+                  {viewName(name)}{marks(name)}
                 </button>
               ))}
             </div>
@@ -514,7 +549,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "github" && "hidden")}>
               {/* Also without a checkout: tasks start from issues here. */}
-              {owner && !vibe && <GitHubTab key={scope} projectId={projectId} scope={scope} active={shown === "github"} ready={ready} vibe={vibe} />}
+              {owner && !vibe && <GitHubTab key={scope} projectId={projectId} scope={scope} active={shown === "github"} />}
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "ship" && "hidden")}>
               {owner && shipped && <Ship key={scope} projectId={projectId} scope={scope} active={shown === "ship"} ready={ready} vibe={vibe} chat={!terminalProject} coolify={coolify} tasks={tasks} />}
@@ -584,11 +619,15 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
 }
 
 /** An icon beside the other header buttons; named in the phone's menu. */
-const HeaderLink = ({ href, icon: Icon, count, children }: { href: string; icon: LucideIcon; count?: number; children: string }) => (
+const HeaderLink = ({ href, icon: Icon, count, compact, children }: {
+  href: string; icon: LucideIcon; count?: number; children: string;
+  /** In the header rather than the menu: the icon alone. */
+  compact?: boolean;
+}) => (
   <Button asChild size="sm" variant="ghost" className="relative">
     <a href={href} title={children}>
-      <Icon aria-hidden /><span className="lg:sr-only">{children}</span>
-      {!!count && <span aria-hidden className="bg-primary absolute top-1 right-1.5 size-2 rounded-full max-lg:hidden" />}
+      <Icon aria-hidden /><span className={compact ? "sr-only" : undefined}>{children}</span>
+      {!!count && <span aria-hidden className="bg-primary absolute top-1 right-1.5 size-2 rounded-full" />}
     </a>
   </Button>
 );

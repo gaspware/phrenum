@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A tidier project**: the tabs come in four groups (Code, App, Agents and your code host), and the header’s buttons are in one menu. Committing, pull requests and releases are under Ship only. An empty chat can start a new app from an idea.
 - **Launch kit** (Ship, Launch): checks the live page for search and sharing previews, icons, robots, sitemap and a privacy page, and hands what is missing to an agent.
 - **Visitors**: cookie-free daily counts from your apps (add `data-visits` to the report script), with suggestions.
 - **Ideas**: a public board where your apps’ users suggest and vote, moderated by you; an idea can become a task.
