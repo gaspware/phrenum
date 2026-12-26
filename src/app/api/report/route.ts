@@ -1,5 +1,6 @@
 import { getDb } from "@/db";
 import { clientAddress, mayTry } from "@/lib/auth/rate-limit";
+import { fireInBackground } from "@/lib/automations";
 import { findKey, MAX_BODY, PER_KEY, record, ReportError } from "@/lib/reports";
 import { autoFix } from "@/lib/reports/fix";
 
@@ -46,8 +47,17 @@ export async function POST(request: Request) {
     const stored = await record(db, key, body);
     if (!stored) return answer(429, "This project holds too many reports. Dismiss some in Plenum.");
     // Not waited for: the sender learns nothing about the project's runs.
-    if (stored.created && key.autoFix) {
-      void autoFix(stored.report).catch((e: Error) => console.error("Report run failed:", e.message));
+    if (stored.created) {
+      const { report } = stored;
+      // The key's own permission comes first, so one report never starts two runs.
+      if (key.autoFix && report.kind === "error") {
+        void autoFix(report).catch((e: Error) => console.error("Report run failed:", e.message));
+      } else {
+        fireInBackground(db, {
+          projectId: report.projectId, trigger: `report.${report.kind}`, key: `report:${report.id}`,
+          title: report.message.split("\n")[0], report,
+        });
+      }
     }
   } catch (error) {
     if (error instanceof ReportError) return answer(400, error.message);

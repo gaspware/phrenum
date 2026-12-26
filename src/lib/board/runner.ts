@@ -17,6 +17,7 @@ import { github } from "@/lib/github";
 import { githubApp } from "@/lib/github-app";
 import { atCapacity, onIdle, RunActiveError, startRun, taskSlots } from "@/lib/runs/engine";
 import { every } from "@/lib/schedule/ticker";
+import { commentOnEnd } from "@/lib/trackers";
 import { commitAndOpen, free, hasChanges, type ScheduleDeps } from "@/lib/schedules/runner";
 import { addWorkspace, checkoutOf, createConversation, type Checkout } from "@/lib/workspaces";
 import { Sandboxes } from "@/sandbox";
@@ -51,8 +52,10 @@ export async function startQueuedTasks(deps: BoardDeps, now = new Date()) {
     .where(and(eq(boards.running, true), or(isNull(boards.startsAt), lte(boards.startsAt, now))));
   const on = new Set(due.map((b) => b.userId));
   // A coordinator's tasks were asked for in its chat, so they do not wait for the board to be turned on.
+  // So do an automation's.
+  const unprompted = or(eq(boardTasks.coordinator, true), eq(boardTasks.automatic, true));
   const asked = await db.selectDistinct({ userId: boardTasks.userId }).from(boardTasks)
-    .where(and(eq(boardTasks.status, "pending"), eq(boardTasks.coordinator, true)));
+    .where(and(eq(boardTasks.status, "pending"), unprompted));
   for (const userId of new Set([...on, ...asked.map((t) => t.userId)])) {
     if (await capReached(deps, userId)) {
       if (on.has(userId)) {
@@ -64,7 +67,7 @@ export async function startQueuedTasks(deps: BoardDeps, now = new Date()) {
       const [next] = await db.select().from(boardTasks)
         .where(and(
           eq(boardTasks.userId, userId), eq(boardTasks.status, "pending"),
-          on.has(userId) ? undefined : eq(boardTasks.coordinator, true),
+          on.has(userId) ? undefined : unprompted,
         ))
         .orderBy(asc(boardTasks.position)).limit(1);
       if (!next) {
@@ -149,6 +152,7 @@ async function close(deps: BoardDeps, id: string, runId: string, checkout: Check
     : task.pullRequest ? "opened" : changed === false ? "unchanged" : "changes";
   await update(deps, id, { status, reason: status === "failed" ? "Open the task to see why." : null, finishedAt: new Date() });
   if (task.coordinator) await reportTasks(db, task.projectId);
+  if (task.issueId) await commentOnEnd(db, task.issueId, status, task.pullRequest);
   if (task.pullRequest || changed === false) await free(deps, checkout, Boolean(task.pullRequest));
 }
 

@@ -8,6 +8,7 @@ import { getDb, type Db } from "@/db";
 import { appChecks, liveApps, projects, reports } from "@/db/schema";
 import { guardedProbe } from "@/lib/agents/guarded-fetch";
 import { sendAlert } from "@/lib/alerts";
+import { fireInBackground } from "@/lib/automations";
 import { every } from "@/lib/schedule/ticker";
 import { msg } from "@/lib/i18n";
 
@@ -67,7 +68,13 @@ export async function checkApp(db: Db, app: { projectId: string; url: string }, 
     .where(and(eq(liveApps.projectId, app.projectId), eq(liveApps.url, app.url))).returning();
   if (!updated) return;
   await db.insert(appChecks).values({ projectId: app.projectId, ok, at: now });
-  if (updated.failures === DOWN_AFTER) await deps.alert(db, { projectId: app.projectId, alert: "app_down" });
+  if (updated.failures === DOWN_AFTER) {
+    await deps.alert(db, { projectId: app.projectId, alert: "app_down" });
+    fireInBackground(db, {
+      projectId: app.projectId, trigger: "app.down", key: `down:${now.toISOString()}`,
+      title: "The live app is down", details: { url: app.url, lastAnswer: status },
+    });
+  }
 }
 
 export async function checkApps(db: Db, deps = DEPS, now = new Date()) {

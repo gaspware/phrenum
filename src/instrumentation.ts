@@ -16,6 +16,8 @@ export async function register() {
     await startGoals();
     const { startBoard } = await import("./lib/board/runner");
     await startBoard();
+    const { startTrackerSync } = await import("./lib/trackers");
+    startTrackerSync();
     const { startPreviewServer } = await import("./lib/preview/server");
     startPreviewServer();
     const { startIdleStop } = await import("./sandbox/idle");
