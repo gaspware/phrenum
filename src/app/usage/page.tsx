@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { T } from "@/lib/i18n/client";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { AppHeader } from "@/components/app-header";
-import { Alert, Card, field, Page } from "@/components/page";
+import { Alert, Card, field, HISTORY_PAGES, Page, Tabs } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { getAccountLimits, monthStart } from "@/lib/agents/budget";
@@ -142,8 +142,9 @@ export default async function Usage({ searchParams }: PageProps<"/usage">) {
 
   return (
     <>
-      <AppHeader current="/usage" login={user.login} />
+      <AppHeader current="/audit" login={user.login} />
       <Page title={tr("Usage")} intro={tr("What your agents have used in all projects. Costs are estimates from list prices; days and months are in UTC.")}>
+        <Tabs label={tr("History")} current="/usage" links={HISTORY_PAGES} />
         {saved !== undefined && <p role="status" className="rounded-md border p-3 text-sm"><T k="Monthly cap saved." /></p>}
         {error !== undefined && <Alert><T k="Enter a number of zero or more, or leave the field blank for no cap." /></Alert>}
 
