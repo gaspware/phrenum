@@ -35,6 +35,52 @@ export const bridgeScript = (appOrigin: string) => `(() => {
     const text = /^(input|textarea|select)$/.test(el.localName) ? "" : clip(el.innerText || el.textContent, 120);
     return { tag: el.localName, selector: clip(parts.join(" > ") || el.localName, 200), text, hints: clip(hints.join(", "), 200) };
   };
+  // For editing on the page: what was picked, and how it was before anything was tried on it.
+  let chosen = null, before = null;
+  const hex = (color) => {
+    const parts = /^rgba?\\((\\d+), (\\d+), (\\d+)(?:, ([\\d.]+))?\\)$/.exec(color);
+    if (!parts || parts[4] === "0") return "";
+    return "#" + parts.slice(1, 4).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+  };
+  // Without the class names that build tools make up, which change from build to build.
+  const rule = (el) => {
+    const parts = [];
+    for (let node = el; node && node !== document.documentElement && parts.length < 5; node = node.parentElement) {
+      if (node.id) { parts.unshift("#" + CSS.escape(node.id)); break; }
+      const tag = node.localName;
+      const classes = [...node.classList].filter((c) => !/^(css-|sc-|svelte-|astro-)|__[\\w-]{5,}$/.test(c))
+        .slice(0, 2).map((c) => "." + CSS.escape(c)).join("");
+      const same = node.parentElement ? [...node.parentElement.children].filter((c) => c.localName === tag) : [];
+      parts.unshift(tag + classes + (same.length > 1 ? ":nth-of-type(" + (same.indexOf(node) + 1) + ")" : ""));
+    }
+    return parts.join(" > ");
+  };
+  const onlyText = (el) => el.childNodes.length === 1 && el.firstChild.nodeType === 3;
+  const editable = (el) => {
+    const selector = rule(el), css = getComputedStyle(el);
+    let count = 1;
+    try { count = document.querySelectorAll(selector).length; } catch {}
+    return { selector, count, text: onlyText(el) && el.localName !== "textarea" ? el.textContent.trim() : "", styles: {
+      color: hex(css.color), "background-color": hex(css.backgroundColor), "font-size": css.fontSize,
+      padding: css.paddingTop, margin: css.marginTop,
+    } };
+  };
+  const restore = () => {
+    if (!chosen || !before) return;
+    if (before.style === null) chosen.removeAttribute("style"); else chosen.setAttribute("style", before.style);
+    if (before.text !== null) chosen.firstChild.nodeValue = before.text;
+    before = null;
+  };
+  const attempt = (styles, text) => {
+    if (!chosen) return;
+    restore();
+    before = { style: chosen.getAttribute("style"), text: null };
+    for (const [name, value] of Object.entries(styles || {})) chosen.style.setProperty(name, String(value), "important");
+    if (typeof text === "string" && onlyText(chosen)) {
+      before.text = chosen.firstChild.nodeValue;
+      chosen.firstChild.nodeValue = before.text.replace(before.text.trim(), () => text);
+    }
+  };
   const stopPicking = () => { picking = false; if (box) box.remove(); box = null; };
   const outline = (el) => {
     if (!box) {
@@ -60,7 +106,9 @@ export const bridgeScript = (appOrigin: string) => `(() => {
       event.stopImmediatePropagation();
       if (type !== "click" || !el) return;
       stopPicking();
-      window.parent.postMessage({ plenum: "picked", element: describe(el) }, app);
+      restore();
+      chosen = el;
+      window.parent.postMessage({ plenum: "picked", element: describe(el), edit: editable(el) }, app);
     }, true);
   }
   addEventListener("hashchange", tell);
@@ -71,6 +119,8 @@ export const bridgeScript = (appOrigin: string) => `(() => {
     if (event.data?.plenum === "reload") location.reload();
     if (event.data?.plenum === "pick") picking = true;
     if (event.data?.plenum === "pick-cancel") stopPicking();
+    if (event.data?.plenum === "try") attempt(event.data.styles, event.data.text);
+    if (event.data?.plenum === "untry") restore();
   });
   tell();
 })();`;
