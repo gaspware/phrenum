@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { sandboxConfig } from "./config";
-import { KILL_GROUP, RECORD_GROUP, Sandboxes, sandboxNames } from "./index";
+import { FEED, KILL_GROUP, RECORD_GROUP, Sandboxes, sandboxNames } from "./index";
 
 const project = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
@@ -80,6 +80,15 @@ describe("Sandboxes", () => {
   });
 });
 
+it("ends a command's input after what was sent, though the stream stays open", async () => {
+  const child = spawn("sh", ["-c", FEED, "3", "sh", "-c", "cat"]);
+  let out = "";
+  child.stdout.on("data", (chunk) => (out += chunk));
+  child.stdin.write("abc");
+  expect(await new Promise((resolve) => child.on("close", resolve))).toBe(0);
+  expect(out).toBe("abc");
+});
+
 it("kills the command's process group on abort", async () => {
   const commands: string[][] = [];
   const stop = new AbortController();
@@ -118,4 +127,29 @@ it.runIf(process.platform === "linux")("stops a running command with the real sc
   expect(spawnSync("sh", ["-c", KILL_GROUP, pidFile]).status).toBe(0);
   expect(await closed).toBe("SIGKILL");
   rmSync(pidFile, { force: true });
+});
+
+describe("a container made before an upgrade", () => {
+  /** What Docker is asked to remove when the sandbox's container comes from another image. */
+  async function removed(running: boolean) {
+    const calls: string[] = [];
+    const server = createServer((req, res) => {
+      calls.push(`${req.method} ${req.url}`);
+      const body = req.url === "/images/plenum-sandbox:latest/json" ? { Id: "sha256:new" }
+        : req.url!.startsWith("/containers/plenum-sandbox-") && req.method === "GET"
+          ? { Id: "abc", Image: "sha256:old", State: { Running: running } }
+          : req.url!.startsWith("/containers/json") ? [] : {};
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    await new Sandboxes(sandboxConfig({ DOCKER_HOST: `tcp://127.0.0.1:${port}` })).ensure(project);
+    server.close();
+    return calls.filter((call) => call.startsWith("DELETE /containers/") || call.startsWith("POST /containers/create"));
+  }
+
+  it("is replaced once it has stopped, and left alone while it runs", async () => {
+    expect((await removed(false)).map((call) => call.split(" ")[0])).toEqual(["DELETE", "POST"]);
+    expect(await removed(true)).toEqual([]);
+  });
 });

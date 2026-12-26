@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, ne } from "drizzle-orm";
 
 import type { Db } from "@/db";
-import { conversations, runs } from "@/db/schema";
+import { conversations, projects, runs } from "@/db/schema";
 import { getCredential } from "@/lib/agents/keys";
 import type { Target } from "@/lib/agents/models";
 import { ChangesError } from "@/lib/changes";
@@ -13,8 +13,9 @@ import { deleteTask, MAX_TITLE } from "@/lib/tasks";
 import { createConversation } from "@/lib/workspaces";
 import { sandboxConfig } from "@/sandbox/config";
 
-import { RunActiveError, startRun, type RunDeps } from "./engine";
+import { RunActiveError, startRun, taskSlots, type RunDeps } from "./engine";
 import type { Mode } from "./tools";
+import { msg } from "@/lib/i18n";
 
 export async function compareModels(
   deps: RunDeps, input: { projectId: string; userId: string; message: string; mode: Mode; models: Target[] },
@@ -22,11 +23,15 @@ export async function compareModels(
   const { db } = deps;
   const { projectId, userId, message, mode, models } = input;
   for (const { provider } of models) {
-    if (!await getCredential(db, userId, provider)) throw new ChangesError(`You have no API key for ${provider}.`);
+    if (!await getCredential(db, userId, provider)) throw new ChangesError(msg(`You have no API key for ${provider}.`));
   }
   const running = await db.$count(runs, eq(runs.status, "running"));
   if (running + models.length > sandboxConfig().maxRunning) {
-    throw new RunActiveError("Comparing needs two free places to run. Wait for a task to finish.");
+    throw new RunActiveError(msg("Comparing needs two free places to run. Wait for a task to finish."));
+  }
+  const [project] = await db.select({ userId: projects.userId }).from(projects).where(eq(projects.id, projectId));
+  if (models.length > await taskSlots(db, project.userId)) {
+    throw new RunActiveError(msg("Comparing would pass the number of tasks you may run at once."));
   }
   const compareId = randomUUID();
   const started: string[] = [];

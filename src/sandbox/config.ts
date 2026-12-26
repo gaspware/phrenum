@@ -14,7 +14,7 @@ export function sandboxConfig(env: Record<string, string | undefined> = process.
     maxRunning: Math.max(1, Math.floor(positive(env.SANDBOX_MAX_RUNNING, 3))),
     idleMs: positive(env.SANDBOX_IDLE_MINUTES, 30) * 60_000,
     nanoCpus: Math.round(positive(env.SANDBOX_CPUS, 2) * 1e9),
-    // The socket proxy drops a silent connection after 10 minutes.
+    // Long enough for builds and test runs.
     commandTimeoutSeconds: Math.min(positive(env.SANDBOX_COMMAND_TIMEOUT_SECONDS, 600), 600),
   };
 }
@@ -23,6 +23,14 @@ export function sandboxConfig(env: Record<string, string | undefined> = process.
 export function enabledAgents(env: Record<string, string | undefined> = process.env): AgentId[] {
   const named = (env.TERMINAL_AGENTS ?? "").toLowerCase().split(/[\s,]+/);
   return AGENT_IDS.filter((id) => (id === "claude" ? env.CLAUDE_CODE === "1" : named.includes(id)));
+}
+
+/** Android builds are off unless the operator builds the SDK into the sandbox image with ANDROID=1. */
+export function androidConfig(env: Record<string, string | undefined> = process.env) {
+  return {
+    enabled: env.ANDROID === "1",
+    memoryBytes: Math.round(positive(env.ANDROID_MEMORY_MB, 5120) * 1024 * 1024),
+  };
 }
 
 /** Claude Code is off unless the operator builds it into the sandbox image with CLAUDE_CODE=1. */

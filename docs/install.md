@@ -3,6 +3,26 @@
 For a Linux server you trust, used by people you trust: see [Sandboxes](../README.md#sandboxes).
 On Coolify, follow [Deploy on Coolify](../README.md#deploy-on-coolify) instead of steps 3 to 5.
 
+## One command
+
+On a plain Linux server (x86-64 or arm64, with systemd), with a domain pointing to it and ports 80 and 443 open:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/gaspware/plenum/main/install.sh | sudo sh
+```
+
+It installs Docker if missing, asks for the domain, writes `/opt/plenum/.env` with new secrets, serves HTTPS with Caddy,
+installs the [host firewall](../README.md#host-firewall-required) and starts the latest release. Then continue from step 7 under
+[Steps](#steps). For GitHub, create the [GitHub App](../README.md#github-app-sign-in), fill in the `GITHUB_APP_*` lines in
+`/opt/plenum/.env` and run `cd /opt/plenum && sudo docker compose up -d --no-build --wait`.
+
+- **Settings:** edit `/opt/plenum/.env`. A setting not listed in `docker-compose.yml` needs a line in `compose.override.yml`.
+- **Upgrade:** run the same command. It keeps your settings, backs up the database to `/opt/plenum/backups`, then installs the latest release.
+- **Without questions:** `... | sudo PLENUM_DOMAIN=plenum.example.com PLENUM_GITHUB_LOGIN=you sh`. `PLENUM_VERSION` picks a release, `PLENUM_DIR` another directory.
+- The published images do not include Claude Code, Android, games or hardware tools. For those, install by hand and build.
+
+The rest of this page installs by hand.
+
 ## You need
 
 - A server with Docker and Compose. 8 GB of RAM runs the default three sandboxes of 2 GB each only just; lower `SANDBOX_MAX_RUNNING` on less.
@@ -98,6 +118,60 @@ step 5 run `docker compose up -d --no-build --wait`. They do not include Claude 
 - **Settings > Sign-in and security** adds passkeys and two-factor codes. Passkeys are tied to the domain in `APP_URL`.
 - The owner of an email account has no reset link, so add a passkey or a connected account as a second way in.
 
+## Docker in a project, and developing Plenum in Plenum
+
+A project that runs on your own computer (**Settings > Your computers**) can have a Docker daemon of its own, for `docker`,
+`docker build` and `docker compose`. It is never offered on the Plenum server.
+
+1. Start the runner with `-e PLENUM_ALLOW_DOCKER=1`. `PLENUM_DOCKER_MEMORY_MB` (default 4096) limits each daemon.
+2. In the project's settings, set **Runs on** to that computer, then tick **Docker** under **Image and services**.
+
+**Risk:** the daemon is a privileged container. Anything the project runs, including an agent following instructions
+planted in an issue or a web page, can take control of that computer, and so can the Plenum server. With Docker Desktop
+that is first its virtual machine, which can read the folders you share with it. Use a computer or virtual machine you
+can afford to lose, and only code you trust. Members of a shared project cannot run tasks while Docker is on.
+
+Ports that containers publish are on the host `docker`, not `localhost`, so the Preview tab does not show them.
+`docker run -v /workspace/...` works. A project with an image of its own has `docker` but not `compose` or `buildx`.
+
+For a `gaspware/plenum` project:
+
+- Lint, type check and tests (`npm ci && npm run lint && npm run typecheck && npm test`) need no Docker.
+- For a live preview, add the PostgreSQL service and set `APP_ENCRYPTION_KEY` under **Variables**, then `npm run dev`.
+- With Docker on, `docker build -t plenum-sandbox sandbox` lets that development copy start its own sandboxes, and
+  `SANDBOX_IT=1` points the Docker tests at the same daemon (not tried yet; the isolation test also needs
+  `sandbox/firewall.sh` applied there).
+
+## Full backup and restore
+
+The `plenum` command puts the database, project files, service data and settings in one file, locked with
+your passphrase. The one-command install adds it. Elsewhere, such as on a Coolify server, add it as root:
+
+```sh
+curl -fsSL -o /usr/local/sbin/plenum https://raw.githubusercontent.com/gaspware/plenum/main/plenum.sh
+chmod 755 /usr/local/sbin/plenum
+```
+
+Then:
+
+```sh
+sudo plenum passphrase   # once; keep a copy off the server
+sudo plenum backup       # writes /var/backups/plenum/plenum-full-<time>.plenum and keeps three
+sudo plenum updater      # optional: a Full backup button on the Server page
+```
+
+Copy the file off the server; it is not uploaded anywhere. Project services pause while it is written.
+`node_modules`, `.next`, `.venv` and `__pycache__` are left out, and so are files on runners.
+
+To restore on a new server, copy the file and `plenum.sh` there and run
+`sudo sh plenum.sh restore plenum-full-<time>.plenum`. It installs the same release, then restores.
+Set `PLENUM_DOMAIN` if the domain changes. On Coolify, deploy Plenum first with the old
+`APP_ENCRYPTION_KEY`, then run the restore with `--force`.
+
+On a one-command install, the Server page also upgrades (with a full backup first) and rolls back, as do
+`sudo plenum upgrade` and `sudo plenum rollback`. On Coolify, set `PLENUM_REDEPLOY_WEBHOOK` (the deploy
+webhook) and `PLENUM_REDEPLOY_TOKEN` (an API token) for a Redeploy button. Roll back there by hand.
+
 ## Upgrade
 
 1. In **Settings > Database backups**, make a backup and download it. Note the version or commit you run (`git rev-parse HEAD`).
@@ -111,7 +185,32 @@ step 5 run `docker compose up -d --no-build --wait`. They do not include Claude 
    On Coolify, redeploy. With published images, change `PLENUM_VERSION`, then `docker compose pull` and `up -d --no-build --wait`.
 3. Copy `sandbox/firewall.sh` to the host again if it changed.
 
+### Version branches
+
+On Coolify, `main` follows the latest release, so a redeploy upgrades. To stay on one version line, pick a branch such
+as `release/1.1`, which only gets fixes, and change it when you want the next one. Only the newest line and the one
+before it get fixes, and `release/1.0` gets none: do not stay on it.
+
+Changing to an older branch does not roll back, because the database has already been upgraded. Restore a backup, as below.
+
 ## Roll back
+
+After the one-command install, run as root with the old version and the dump made before the upgrade:
+
+```sh
+cd /opt/plenum && OLD=1.1.0
+sed -i "s/^PLENUM_VERSION=.*/PLENUM_VERSION=$OLD/" .env
+for f in docker-compose.yml docker-compose.images.yml; do
+  curl -fsSLO https://raw.githubusercontent.com/gaspware/plenum/v$OLD/$f
+done
+docker compose stop web
+docker compose exec -T postgres dropdb -U plenum --force plenum
+docker compose exec -T postgres createdb -U plenum plenum
+docker compose exec -T postgres pg_restore -U plenum -d plenum --no-owner --exit-on-error < backups/before-<version>-<time>.dump
+docker compose up -d --no-build --wait
+```
+
+To roll back a hand install:
 
 Migrations only run forwards, so going back means the old code and the old database together.
 Whatever was done since the upgrade is lost.

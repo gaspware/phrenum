@@ -96,6 +96,8 @@ describe("parallel tasks", () => {
     expect(next.conversationId).toBe(third);
     expect((await running()).map((t) => t.title).sort()).toEqual(["three", "two"]);
 
+    // Stopped only once both have a checkout, or a stop could miss the one still starting.
+    await vi.waitFor(() => expect(cloned).toHaveLength(2));
     const other = cloned.map((c) => c.projectId);
     for (const workspace of other) stopRun(workspace);
     await Promise.all([second.done, next.done]);
@@ -136,7 +138,7 @@ describe("finding a chat", () => {
     await db.insert(schema.runEvents).values({ conversationId: conversation.id, type: "user", payload: { text: "Fix the 100% CPU loop" } });
     expect(await renameTask(db, project.id, conversation.id, "Busy loop")).toBe(true);
     expect(await renameTask(db, crypto.randomUUID(), conversation.id, "Not mine")).toBe(false);
-    expect(await searchConversations(db, project.id, "busy")).toEqual([{ id: conversation.id, title: "Busy loop", snippet: "" }]);
+    expect(await searchConversations(db, project.id, "busy")).toEqual([{ id: conversation.id, projectId: project.id, title: "Busy loop", snippet: "" }]);
     expect((await searchConversations(db, project.id, "100% cpu"))[0].snippet).toContain("100% CPU");
     expect(await searchConversations(db, project.id, "1_0")).toEqual([]);
     expect(await searchConversations(db, crypto.randomUUID(), "cpu")).toEqual([]);

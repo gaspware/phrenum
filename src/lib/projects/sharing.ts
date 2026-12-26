@@ -2,8 +2,9 @@
 import { and, asc, eq, ne } from "drizzle-orm";
 
 import type { Db } from "@/db";
-import { projectMembers, projects, users } from "@/db/schema";
+import { projectMembers, projects, runners, users } from "@/db/schema";
 import { findOwnProject } from "@/lib/agents/project";
+import { canReachRepositories } from "@/lib/repositories";
 
 export type MemberRole = "viewer" | "editor";
 export type ProjectRole = MemberRole | "owner";
@@ -21,24 +22,39 @@ export async function findProject(db: Db, id: string, userId: string, need: Proj
   const [row] = await db.select({ project: projects, role: projectMembers.role }).from(projectMembers)
     .innerJoin(projects, eq(projects.id, projectMembers.projectId))
     .where(and(eq(projectMembers.projectId, id), eq(projectMembers.userId, userId)));
-  return row && RANK[row.role] >= RANK[need] ? { ...row.project, role: row.role as ProjectRole } : null;
+  if (!row || RANK[row.role] < RANK[need]) return null;
+  // On the owner's own computer, members only look unless the owner lets them run things there.
+  if (need === "editor" && !(await membersMayRun(db, row.project))) return null;
+  // The checkouts hold every repository's code, so a member needs their own access to the further ones.
+  if (!(await canReachRepositories(db, row.project, userId))) return null;
+  return { ...row.project, role: row.role as ProjectRole };
+}
+
+export async function membersMayRun(db: Db, { runnerId, docker }: { runnerId: string | null; docker: boolean }) {
+  if (!runnerId) return true;
+  // With Docker on, what runs there can reach the computer itself: that is for its owner alone.
+  if (docker) return false;
+  const [runner] = await db.select({ allowed: runners.allowMembers }).from(runners).where(eq(runners.id, runnerId));
+  return Boolean(runner?.allowed);
 }
 
 export function listSharedProjects(db: Db, userId: string) {
-  return db.select({ id: projects.id, repository: projects.repository, role: projectMembers.role }).from(projectMembers)
+  return db.select({ id: projects.id, repository: projects.repository, kind: projects.kind, role: projectMembers.role }).from(projectMembers)
     .innerJoin(projects, eq(projects.id, projectMembers.projectId))
     .where(eq(projectMembers.userId, userId)).orderBy(asc(projects.repository));
 }
 
 export function listMembers(db: Db, projectId: string) {
-  return db.select({ userId: users.id, login: users.login, email: users.email, role: projectMembers.role })
+  return db.select({
+    userId: users.id, login: users.login, email: users.email, emailVerifiedAt: users.emailVerifiedAt, role: projectMembers.role,
+  })
     .from(projectMembers).innerJoin(users, eq(users.id, projectMembers.userId))
     .where(eq(projectMembers.projectId, projectId)).orderBy(asc(users.login));
 }
 
 /** Everyone on this server the project could be shared with. */
 export function listPeople(db: Db, ownerId: string) {
-  return db.select({ id: users.id, login: users.login, email: users.email }).from(users)
+  return db.select({ id: users.id, login: users.login, email: users.email, emailVerifiedAt: users.emailVerifiedAt }).from(users)
     .where(ne(users.id, ownerId)).orderBy(asc(users.login));
 }
 

@@ -11,6 +11,7 @@ import { addHook } from "@/lib/forges/hooks";
 import { github, GitHubAuthError } from "@/lib/github";
 import { githubApp, GitHubConfigError } from "@/lib/github-app";
 import { createProject, ProjectError } from "@/lib/projects/create";
+import { moveChat } from "@/lib/quick-chat";
 import { newProjectKind } from "@/lib/projects/kind";
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
@@ -30,10 +31,18 @@ export async function POST(request: Request) {
     from: text(form, "from"),
     kind: newProjectKind(form.get("kind")),
   };
+  const chat = text(form, "chat");
+  let created: string;
   try {
     const project = await createProject(withForge({ db: getDb(), github, app: githubApp }, forge, user.id), user.id, input);
+    created = project.id;
     addHook(getDb(), project);
     void runSetup(getDb(), project.id);
+    if (chat) {
+      // The project exists either way; the chat stays where it was if it cannot be moved.
+      const conversation = await moveChat(getDb(), user.id, chat, project.id).catch(() => null);
+      if (conversation) return NextResponse.redirect(appUrl(`/projects/${project.id}?conversation=${conversation}`), 303);
+    }
   } catch (error) {
     let code: string;
     if (error instanceof ProjectError) code = error.code;
@@ -44,5 +53,5 @@ export async function POST(request: Request) {
     }
     return NextResponse.redirect(appUrl(`/projects/new?forge=${forge}&error=${code}`), 303);
   }
-  return NextResponse.redirect(appUrl("/"), 303);
+  return NextResponse.redirect(appUrl(`/projects/${created}`), 303);
 }

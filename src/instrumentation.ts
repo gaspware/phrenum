@@ -12,11 +12,21 @@ export async function register() {
     await startQueued();
     const { startSchedules } = await import("./lib/schedules/runner");
     await startSchedules();
+    const { startBoard } = await import("./lib/board/runner");
+    await startBoard();
     const { startPreviewServer } = await import("./lib/preview/server");
     startPreviewServer();
     const { startIdleStop } = await import("./sandbox/idle");
     startIdleStop();
     const { startBackupSchedule } = await import("./lib/backups/jobs");
     startBackupSchedule();
+    const { startSelfCheck } = await import("./lib/server/selfcheck");
+    startSelfCheck();
+    const { startCleanup } = await import("./lib/server/cleanup");
+    startCleanup();
+    const { startAppChecks } = await import("./lib/apps");
+    startAppChecks();
+    const { startSummaries } = await import("./lib/summary");
+    startSummaries();
   }
 }

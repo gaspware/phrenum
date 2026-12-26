@@ -2,9 +2,25 @@
 
 Self-hosted coding agent web app, developed by Gaspware.
 
-Plenum runs as a Compose stack: the web app, PostgreSQL, a Docker socket proxy and the sandbox image. **It is for a trusted Docker host and trusted users** (see [Sandboxes](#sandboxes)).
+Plenum runs as a Compose stack: the web app, PostgreSQL, a Docker proxy and the sandbox image. **It is for a trusted Docker host and trusted users** (see [Sandboxes](#sandboxes)).
 
-To install on a server, upgrade or roll back, see [docs/install.md](docs/install.md). Changes are in [CHANGELOG.md](CHANGELOG.md).
+To install on a Linux server with a domain pointing to it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/gaspware/plenum/main/install.sh | sudo sh
+```
+
+To upgrade, roll back or install by hand, see [docs/install.md](docs/install.md). Changes are in [CHANGELOG.md](CHANGELOG.md).
+
+## Android apps
+
+Set `ANDROID=1` and redeploy, then choose **Android apps** under a project's Settings, Image and services. By doing so you accept Google's [Android SDK License](https://developer.android.com/studio/terms).
+
+- Tasks build with `android-build`; the APK or AAB appears in the Outputs tab, where you can sign it. The signing key is stored encrypted and is never put where agents run.
+- For an Expo app, start the preview and press **Open on phone** (needs `PREVIEW_URL` and Expo Go).
+- "Make the app store kit" gives icons, a splash image, screenshots of the running web app and checked store texts.
+- Needs an x86-64 server, about 10 GB of disk, and memory: an Android project's sandbox may use `ANDROID_MEMORY_MB` (5120). On an 8 GB server one build at a time fits, with little left over; larger Expo apps may not build there.
+- Builds only the `arm64-v8a` architecture, which current phones use. iOS is not covered.
 
 ## Local Compose
 
@@ -29,7 +45,7 @@ For development: `npm ci`, then `npm run lint`, `npm run typecheck` and `npm tes
 
 ## Deploy on Coolify
 
-1. Create an application from the `gaspware/plenum` repository, branch `main`, with the **Docker Compose** build strategy and `/docker-compose.coolify.yml`.
+1. Create an application from the `gaspware/plenum` repository, branch `main`, with the **Docker Compose** build strategy and `/docker-compose.coolify.yml`. `main` is the latest release; to stay on one version line, see [Version branches](docs/install.md#version-branches).
 2. Set the domain of the `web` service, such as `https://plenum.example.com:3000`. Coolify's Traefik serves it with TLS. Give no other service a domain, and leave **Connect to predefined network** off.
    Under **Advanced > Build**, set **Build arguments** to **Managed manually in Dockerfile**. Otherwise Coolify's Dockerfile rewriting copies the web Dockerfile into the sandbox one and the build fails on `/package.json: not found`.
 3. Set the environment variables below.
@@ -41,9 +57,10 @@ For development: `npm ci`, then `npm run lint`, `npm run typecheck` and `npm tes
 | `ALLOWED_GITHUB_LOGINS` | Comma-separated GitHub logins |
 | `ALLOWED_GITLAB_LOGINS`, `ALLOWED_GITEA_LOGINS` | Optional: the same for GitLab and Gitea |
 | `GITHUB_APP_ID`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY` | From the [GitHub App](#github-app-sign-in) |
-| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY` | Optional instance-wide keys. Users can save their own in Settings |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `LUMO_API_KEY` | Optional instance-wide keys. Users can save their own in Settings |
 | `OPENROUTER_BASE_URL` | Optional, for another OpenRouter-compatible endpoint |
 | `MODEL_ALLOWED_HOSTS` | Optional. Private `host:port` pairs that OpenAI-compatible APIs and MCP servers set in Settings may use. Public addresses always work |
+| `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY` or `SEARXNG_URL` | Optional. Lets agents search the web; the first one set is used. SearXNG needs its JSON format enabled. Reading pages works without them |
 | `SMTP_URL`, `SMTP_FROM` | Optional, for email alerts and password reset, such as `smtps://user:password@smtp.example.com:465` and `plenum@example.com`. Browser alerts need no setup |
 | `UPDATE_CHECK` | Optional. `off` stops the owner's check for new releases on GitHub |
 | `PREVIEW_URL` | Optional. Turns on the [live app preview](#live-app-preview) |
@@ -71,10 +88,26 @@ The workspace's **Preview** tab runs a project's app in its sandbox and shows it
 
 Only the project's owner, signed in to Plenum, can open a preview. Traffic reaches the sandbox through `docker exec`, so the firewall and networks stay as they are. All projects share the preview origin: opening another project's preview clears the previous app's browser storage, and one project's preview works at a time per browser. Service workers are refused.
 
+## Games and desktop programs
+
+`/playtest` has an agent play your game and report crashes, slow spots and dead ends, with steps to reproduce them. Add what to try or how the controls work after the command. It stops after 15 minutes or 120 actions, and the run's budgets apply. Web games need nothing extra.
+
+For desktop programs and Godot, set `GAMES=1` and rebuild the images (x86-64, several hundred MB larger). A Godot project's preview command is then filled in, and the **Preview** tab shows the running window, where you can play it too. Other programs: use `plenum-window '<command>'` with port 6080. It needs the default sandbox image, not a project's own.
+
+There is no GPU and no sound. 2D games and tools run well; 3D is slow, only OpenGL works (Godot's Compatibility renderer), and frame rates say nothing about a player's machine. A sandbox gets 2 GB of memory and 2 processors unless you raise `SANDBOX_MEMORY_MB` and `SANDBOX_CPUS`; on an 8 GB server run one game at a time.
+
+## Hardware
+
+Set `HARDWARE=1` and rebuild the images to add `arduino-cli` with the Arduino AVR and ESP32 cores (several GB larger, default sandbox image only). Agents build into `build/`, and the **Outputs** tab shows **Flash** beside `.merged.bin` (ESP32) and `.hex` (Uno and Nano with an ATmega328 or 168) files. Flashing runs in your browser, over USB from the computer you are sitting at: you pick the device in the browser's own dialog, and the server never touches it. It needs HTTPS and Chrome, Edge, Opera or Firefox 151 or newer on a computer. Safari, iPhone and iPad cannot do it.
+
+## Charts, tables and notebooks
+
+Ask for a chart or a table and an agent shows the file in the chat: pictures, CSV, Jupyter notebooks with their outputs, HTML (without scripts) and text. `NOTEBOOKS=1` adds Jupyter, pandas and matplotlib to the sandbox image; without it an agent has to install what it needs first.
+
 ## Server page
 
 The owner finds health checks (sandbox firewall, webhooks, disk, backups) and each checkout's disk usage at
-**Settings > Server** (`/server`). Disk usage needs `SYSTEM=1` on the socket proxy, which the compose files set.
+**Settings > Server** (`/server`).
 
 ## Health endpoint
 
@@ -93,7 +126,7 @@ Create a GitHub App (Settings → Developer settings → GitHub Apps) named Plen
 - Events: check suite, check run, workflow run, status, issue comment, pull request review, pull request review comment
 - Generate a private key, and install the app on the repositories Plenum should work on
 
-People sign in with GitHub, GitLab, Gitea, an email password or a passkey, with optional two-factor codes. The first account becomes the owner: an allowlisted provider sign-in, or an email account made at `/setup` with the code from the server log. The owner can invite people by email, approve other accounts, and remove them again under **Settings > Server**.
+People sign in with GitHub, GitLab, Gitea, an email password or a passkey, with optional two-factor codes. The first account becomes the owner: an allowlisted provider sign-in, or an email account made at `/setup` with the code from the server log. The owner can invite people by email, approve other accounts, and remove them again under **Settings > Server**. Under **Member limits** there, the owner sets a monthly budget and a task limit for each member, and confirms a member's email on servers that send none.
 
 ### CI repair and mentions
 
@@ -119,10 +152,13 @@ Off by default. Name any of them in `TERMINAL_AGENTS` (for example `codex,vibe`)
 | --- | --- | --- | --- |
 | `codex` | OpenAI Codex CLI | ChatGPT (choose device code) or an API key | [OpenAI](https://openai.com/policies/terms-of-use/) |
 | `vibe` | Mistral Vibe | Mistral account or an API key | [Mistral](https://legal.mistral.ai/terms) |
+| `lumo` | Proton Lumo Code | a Proton plan that includes the Lumo API (`/login`), or a Lumo API key | [GPL-3.0](https://github.com/ProtonLumo/lumo-code/blob/main/LICENSE) and [Proton's terms](https://proton.me/lumo/terms) |
 | `opencode` | OpenCode | your model provider's key | [MIT](https://github.com/sst/opencode/blob/dev/LICENSE), and each provider's terms |
 | `copilot` | GitHub Copilot CLI | a GitHub account with Copilot | [license](https://github.com/github/copilot-cli/blob/main/LICENSE.md) |
 
 Use an agent only interactively with your own account; do not share logins.
+
+Lumo Code is downloaded from Proton when you build the image; keep it out of images you publish, as its source cannot be built outside Proton. The **Proton Lumo** model provider uses the [Lumo API](https://proton.me/lumo/api) with your own key, over TLS, without Lumo's extra end-to-end encryption.
 
 ## Asking before new websites
 
@@ -132,7 +168,11 @@ A project setting (**Network**). Its containers then have no direct internet: an
 
 Each project runs in its own container, on its own network and workspace volume.
 
-**This deployment is for a trusted Coolify host and trusted users.** The app manages containers through `tecnativa/docker-socket-proxy`, which is required: never mount the Docker socket into the app, because that is root on the host. The proxy filters by API path, not by request body, so a compromised app can still create a privileged container.
+**This deployment is for a trusted Coolify host and trusted users.** The app manages containers through Plenum's own Docker proxy (`docker-proxy/proxy.mjs`), which is required: never mount the Docker socket into the app, because that is root on the host. The proxy reads every request and its body, and allows only unprivileged sandbox containers, without host directories or host namespaces.
+
+### Images and services
+
+A project's settings can swap the sandbox image and add PostgreSQL, MariaDB or Redis on the project's own network, with `app` as user, password and database. An image of its own must be Debian or Ubuntu based and contain git; it runs as user 1000 without the browser tool, and terminal agents stay in the default image. Images come from Docker Hub, GHCR, MCR, Quay, public ECR and GitLab's registry; add others with `SANDBOX_REGISTRIES`. Each service may use 512 MB.
 
 ### Host firewall (required)
 

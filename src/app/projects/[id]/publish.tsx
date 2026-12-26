@@ -2,14 +2,17 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import { T, useT } from "@/lib/i18n/client";
 import { Button } from "@/components/ui/button";
 import { ASK_AI, FILES_CHANGED, OPEN_CONVERSATION } from "@/lib/files/signals";
 import { problem } from "@/lib/ui/problem";
 import { overall, type Pull } from "@/lib/ui/hub";
 import { nextStep, STEPS, type Status } from "@/lib/ui/publish";
-import { scoped } from "@/lib/ui/scope";
+import { inRepo, scoped } from "@/lib/ui/scope";
 
 import { useForgeName } from "./forge";
+import { CORRECTION_EVENT } from "./rule-suggestion";
+import { RepoPicker } from "./repo-picker";
 import { cn } from "@/lib/utils";
 
 type OpenIssue = { number: number; title: string; isPull: boolean };
@@ -20,7 +23,20 @@ type Props = { projectId: string; scope: string; active: boolean; ready: boolean
 const field = "bg-background w-full rounded-md border p-2 text-sm";
 
 /** Without a checkout (`ready` false), only starting from an issue is offered. */
-export function Publish({ projectId, scope, active, ready, vibe }: Props) {
+export function Publish(props: Props) {
+  const [repo, setRepo] = useState("");
+  return (
+    <div className="space-y-3">
+      <div className="mx-auto w-full max-w-2xl empty:hidden">
+        <RepoPicker projectId={props.projectId} value={repo} onChange={setRepo} />
+      </div>
+      <RepositoryPublish key={repo} {...props} repo={repo} />
+    </div>
+  );
+}
+
+function RepositoryPublish({ projectId, scope, active, ready, vibe, repo }: Props & { repo: string }) {
+  const tr = useT();
   const forge = useForgeName();
   const [status, setStatus] = useState<Status>();
   const [title, setTitle] = useState("");
@@ -34,7 +50,8 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
   const [issues, setIssues] = useState<OpenIssue[]>();
   const busy = doing !== "";
   const [pull, setPull] = useState<Pull>();
-  const openNumber = status?.pullRequest?.state === "open" ? status.pullRequest.number : undefined;
+  // Checks and merging are read for the main repository only; others are merged on the forge.
+  const openNumber = !repo && status?.pullRequest?.state === "open" ? status.pullRequest.number : undefined;
 
   // Checks and mergeability change on GitHub, so they are asked again while something is under way.
   const loadPull = useCallback(async (number: number) => {
@@ -55,14 +72,14 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
 
   const fail = useCallback((text: string) => setNotice({ text, failed: true }), []);
 
-  const request = useCallback(async <T,>(path: "github" | "changes", method: string, payload: object): Promise<T | null> => {
-    const response = await fetch(scoped(`/api/projects/${projectId}/${path}`, scope), {
+  const request = useCallback(async <T,>(path: "github" | "changes" | "quality", method: string, payload: object): Promise<T | null> => {
+    const response = await fetch(inRepo(scoped(`/api/projects/${projectId}/${path}`, scope), repo), {
       method, headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
     }).catch(() => null);
     if (response?.ok) return response.status === 204 ? ({} as T) : response.json();
-    fail(await problem(response, "Request failed"));
+    fail(await problem(response, tr("Request failed")));
     return null;
-  }, [projectId, scope, fail]);
+  }, [projectId, scope, repo, fail, tr]);
 
   const github = <T,>(payload: object) => request<T>("github", "POST", payload);
 
@@ -91,11 +108,11 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
 
   // Only a convenience: the number can always be typed.
   useEffect(() => {
-    if (!active || vibe) return;
+    if (!active || vibe || repo) return;
     void fetch(scoped(`/api/projects/${projectId}/github`, scope), {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "issues" }),
     }).then(async (response) => response.ok && setIssues(await response.json())).catch(() => {});
-  }, [active, vibe, projectId, scope]);
+  }, [active, vibe, repo, projectId, scope]);
 
   async function act(label: string, action: () => Promise<void>) {
     setDoing(label);
@@ -115,32 +132,42 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
   /** What the user typed, else a model's words, else something plain. */
   async function text(): Promise<Text> {
     if (title.trim()) return { title: title.trim(), body };
-    setDoing("Writing the description…");
+    setDoing(tr("Writing the description…"));
     const written = await github<Text>({ action: "suggest" });
     setNotice(undefined);
-    const fallback = status?.commits[0]?.subject ?? `Update ${picked.length} ${picked.length === 1 ? "file" : "files"}`;
+    const fallback = status?.commits[0]?.subject ?? tr("Update {length} {a1}", { length: picked.length, a1: picked.length === 1 ? "file" : "files" });
     return { title: written?.title ?? fallback, body: body || written?.body || "" };
   }
 
-  const suggest = () => act("Writing the description…", async () => {
+  const suggest = () => act(tr("Writing the description…"), async () => {
     const written = await github<Text>({ action: "suggest" });
     if (!written) return;
     setTitle(written.title);
     setBody(written.body);
   });
 
+  /** Runs the project's checks, when it has any, and writes them into the description. */
+  async function check(number: number, done = "") {
+    setDoing(tr("Running quality checks…"));
+    const made = await request<{ text?: string }>("quality", "POST", { number });
+    if (!made) return;
+    const none = done || tr("No checks are turned on. Choose them in the project settings.");
+    setNotice({ text: made.text ? tr("{done} The check results are in the pull request description.", { done: done }).trim() : none });
+    if (made.text) await loadPull(number);
+  }
+
   /** Commit, push and open a pull request, from wherever the work is. */
   async function ship(action: "ship" | "push" | "open") {
     const steps = [
       action === "ship" && `commit ${picked.length} ${picked.length === 1 ? "file" : "files"}`,
       action !== "open" && `push to ${forge}`,
-      opensPullRequest && "open a pull request",
+      opensPullRequest && tr("open a pull request"),
     ].filter(Boolean).join(", ");
-    if (!window.confirm(`Plenum will ${steps}. Continue?`)) return;
-    await act("Working…", async () => {
+    if (!window.confirm(tr("Plenum will {steps}. Continue?", { steps: steps }))) return;
+    await act(tr("Working…"), async () => {
       const written = action === "ship" || opensPullRequest ? await text() : { title, body };
       if (action === "ship") {
-        setDoing("Committing…");
+        setDoing(tr("Committing…"));
         const paths = picked.length === status!.files.length ? undefined : picked.map((file) => file.path);
         const message = written.body ? `${written.title}\n\n${written.body}` : written.title;
         if (!(await request("changes", "POST", { message, paths }))) return;
@@ -149,22 +176,24 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
         window.dispatchEvent(new Event(FILES_CHANGED));
       }
       if (action !== "open") {
-        setDoing("Pushing…");
+        setDoing(tr("Pushing…"));
         if (!(await github({ action: "push", confirmed: true }))) return void (await load());
       }
       if (opensPullRequest) {
-        setDoing("Opening the pull request…");
+        setDoing(tr("Opening the pull request…"));
         if (!(await github({ action: "pull-request", confirmed: true, ...written }))) return void (await load());
       }
       setTitle("");
       setBody("");
-      await load();
-      setNotice({ text: opensPullRequest ? "Done. The pull request is open." : "Pushed." });
+      const latest = await load();
+      const done = opensPullRequest ? tr("Done. The pull request is open.") : tr("Pushed.");
+      setNotice({ text: done });
+      if (!repo && latest?.pullRequest?.state === "open") await check(latest.pullRequest.number, done);
     });
   }
 
-  const finish = () => act("Finishing the merge…", async () => {
-    const message = title.trim() || `Merge ${status!.baseBranch}`;
+  const finish = () => act(tr("Finishing the merge…"), async () => {
+    const message = title.trim() || tr("Merge {baseBranch}", { baseBranch: status!.baseBranch });
     if (!(await request("changes", "POST", { message }))) return;
     setTitle("");
     window.dispatchEvent(new Event(FILES_CHANGED));
@@ -173,36 +202,36 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
 
   const fresh = async () => {
     const base = status!.baseBranch;
-    if (!window.confirm(`Move this task's branch to the latest ${base} and delete the merged branch on ${forge}?`)) return;
-    await act("Starting fresh…", async () => {
+    if (!window.confirm(tr("Move this task's branch to the latest {base} and delete the merged branch on {forge}?", { base: base, forge: forge }))) return;
+    await act(tr("Starting fresh…"), async () => {
       if (!(await github({ action: "fresh", confirmed: true }))) return;
       window.dispatchEvent(new Event(FILES_CHANGED));
       await load();
-      setNotice({ text: `Your branch now matches ${base}.` });
+      setNotice({ text: tr("Your branch now matches {base}.", { base: base }) });
     });
   };
 
-  const update = () => act("Updating…", async () => {
+  const update = () => act(tr("Updating…"), async () => {
     // Ask again: the tree may have changed since the panel loaded.
     const latest = await load(true);
     if (!latest) return;
     const dirty = latest.files.length > 0;
-    if (dirty && !window.confirm("There are uncommitted changes. Update anyway?")) return;
+    if (dirty && !window.confirm(tr("There are uncommitted changes. Update anyway?"))) return;
     const result = await github<{ conflicts: boolean }>({ action: "update", confirmed: dirty });
     if (!result) return;
     window.dispatchEvent(new Event(FILES_CHANGED));
     await load();
     setNotice(result.conflicts
-      ? { text: "Updated, but your uncommitted changes conflict. Ask an agent to resolve them.", failed: true }
-      : { text: "Updated." });
+      ? { text: tr("Updated, but your uncommitted changes conflict. Ask an agent to resolve them."), failed: true }
+      : { text: tr("Updated.") });
   });
 
   const ask = (files: string[], base: string) => window.dispatchEvent(new CustomEvent(ASK_AI, {
-    detail: `Resolve the merge conflicts with ${base} in these files, keeping what both sides meant to do. ` +
-      `Remove every conflict marker. Do not commit.\n\n${files.map((file) => `- ${file}`).join("\n")}`,
+    detail: tr("Resolve the merge conflicts with {base} in these files, keeping what both sides meant to do. ", { base: base }) +
+      tr("Remove every conflict marker. Do not commit.\n\n{a0}", { a0: files.map((file) => `- ${file}`).join("\n") }),
   }));
 
-  const resolve = () => act("Merging…", async () => {
+  const resolve = () => act(tr("Merging…"), async () => {
     const result = await github<{ files?: string[] }>({ action: "update", keepConflicts: true });
     if (!result) return;
     window.dispatchEvent(new Event(FILES_CHANGED));
@@ -211,9 +240,10 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
   });
 
   const discard = async (path: string) => {
-    if (!window.confirm(`Discard the changes to ${path}? This cannot be undone.`)) return;
-    await act("Discarding…", async () => {
+    if (!window.confirm(tr("Discard the changes to {path}? This cannot be undone.", { path: path }))) return;
+    await act(tr("Discarding…"), async () => {
       if (!(await request("changes", "DELETE", { paths: [path] }))) return;
+      window.dispatchEvent(new Event(CORRECTION_EVENT));
       window.dispatchEvent(new Event(FILES_CHANGED));
       await load();
     });
@@ -227,7 +257,7 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
 
   const startIssue = (event: FormEvent) => {
     event.preventDefault();
-    void act("Starting…", async () => {
+    void act(tr("Starting…"), async () => {
       const conversation = await github<{ id: string; title: string }>({ action: "start", number: Number(number), plan });
       if (!conversation) return;
       setNumber("");
@@ -236,20 +266,20 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
   };
 
   const merge = async () => {
-    if (!current || !window.confirm(`Merge #${current.number} into ${current.base}?`)) return;
-    await act("Merging…", async () => {
+    if (!current || !window.confirm(tr("Merge #{number} into {base}?", { number: current.number, base: current.base }))) return;
+    await act(tr("Merging…"), async () => {
       const response = await fetch(`/api/projects/${projectId}/hub`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: "merge", number: current.number, sha: current.sha, method: current.methods[0], confirmed: true }),
       }).catch(() => null);
-      if (!response?.ok) return fail(await problem(response, "Could not merge"));
+      if (!response?.ok) return fail(await problem(response, tr("Could not merge")));
       await load(true);
     });
   };
 
   const fixChecks = () => {
     const failed = current?.checks.filter((c) => c.state === "failed").map((c) => c.name).join(", ");
-    window.dispatchEvent(new CustomEvent(ASK_AI, { detail: `Fix the failing CI checks on this branch: ${failed}.` }));
+    window.dispatchEvent(new CustomEvent(ASK_AI, { detail: tr("Fix the failing CI checks on this branch: {failed}.", { failed: failed }) }));
   };
 
   const primary = () => {
@@ -264,11 +294,11 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-3">
-      {vibe && !ready && <p className="text-muted-foreground text-sm">Send a message first. Then you can publish what it changes.</p>}
-      {ready && !status && !notice && <p className="text-muted-foreground text-sm">Checking where your work is…</p>}
+      {vibe && !ready && <p className="text-muted-foreground text-sm"><T k="Send a message first. Then you can publish what it changes." /></p>}
+      {ready && !status && !notice && <p className="text-muted-foreground text-sm"><T k="Checking where your work is…" /></p>}
       {status && next && (
         <>
-          <ol aria-label="Progress" className="flex gap-1 text-xs">
+          <ol aria-label={tr("Progress")} className="flex gap-1 text-xs">
             {STEPS.map((name, i) => (
               <li
                 key={name} aria-current={i === next.step ? "step" : undefined}
@@ -282,35 +312,35 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
               </li>
             ))}
           </ol>
-          <section aria-label="Next step" className="space-y-2 rounded-lg border p-3">
+          <section aria-label={tr("Next step")} className="space-y-2 rounded-lg border p-3">
             <h2 className="font-semibold">{next.headline}</h2>
             <p className="text-muted-foreground text-sm">{next.detail}</p>
             <p className="text-muted-foreground font-mono text-xs break-all">{status.branch} → {status.baseBranch}</p>
             {wantsText && (
               <div className="space-y-2">
                 <input
-                  aria-label="Title" maxLength={256} value={title} onChange={(e) => setTitle(e.target.value)} className={field}
-                  placeholder={next.action === "finish" ? `Merge ${status.baseBranch}` : "Title (leave empty and it is written for you)"}
+                  aria-label={tr("Title")} maxLength={256} value={title} onChange={(e) => setTitle(e.target.value)} className={field}
+                  placeholder={next.action === "finish" ? tr("Merge {baseBranch}", { baseBranch: status.baseBranch }) : tr("Title (leave empty and it is written for you)")}
                 />
                 {next.action !== "finish" && (
                   <>
                     <textarea
-                      aria-label="Description" placeholder="Description (optional)" rows={3}
+                      aria-label={tr("Description")} placeholder={tr("Description (optional)")} rows={3}
                       value={body} onChange={(e) => setBody(e.target.value)} className={field}
                     />
                     <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void suggest()}>
-                      Write it for me
+                      <T k="Write it for me" />
                     </Button>
                   </>
                 )}
               </div>
             )}
             {current && overall(current.checks) === "failed" && !status.files.length && (
-              <Button type="button" onClick={fixChecks}>Fix with agent</Button>
+              <Button type="button" onClick={fixChecks}><T k="Fix with agent" /></Button>
             )}
             {conflicted.length > 0 && (
               <Button type="button" variant="outline" disabled={busy} onClick={() => ask(conflicted.map((f) => f.path), status.baseBranch)}>
-                Let an agent resolve
+                <T k="Let an agent resolve" />
               </Button>
             )}
             {/* Stays in reach on a phone, however long the panel is. */}
@@ -327,7 +357,7 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
               {pullRequest && (
                 <Button asChild variant={next.action === "view" ? "default" : "link"} className={next.action === "view" ? "max-lg:w-full" : undefined}>
                   <a href={pullRequest.url} target="_blank" rel="noreferrer">
-                    {next.action === "view" ? next.label : `Pull request #${pullRequest.number} (${pullRequest.state})`}
+                    {next.action === "view" ? next.label : tr("Pull request #{number} ({state})", { number: pullRequest.number, state: pullRequest.state })}
                   </a>
                 </Button>
               )}
@@ -336,22 +366,27 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
           {notice && (
             <p role="status" className={cn("text-sm whitespace-pre-wrap", notice.failed && "text-destructive")}>{notice.text}</p>
           )}
+          {openNumber && !vibe && (
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void act(tr("Running quality checks…"), () => check(openNumber))}>
+              <T k="Run quality checks" />
+            </Button>
+          )}
           {status.behind > 0 && !status.merging && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
               <span className="grow">
-                {status.baseBranch} has {status.behind} newer {status.behind === 1 ? "commit" : "commits"}.
+                <T k="{baseBranch} has {behind} newer {a2}." v={{ baseBranch: status.baseBranch, behind: status.behind, a2: status.behind === 1 ? tr("commit") : tr("commits") }} />
               </span>
-              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void update()}>Update</Button>
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void update()}><T k="Update" /></Button>
               {!status.files.length && status.ahead > 0 && (
                 <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void resolve()}>
-                  Update and resolve conflicts
+                  <T k="Update and resolve conflicts" />
                 </Button>
               )}
             </div>
           )}
           {status.files.length > 0 && (
-            <section aria-label="Changed files" className="space-y-1">
-              <h3 className="text-sm font-semibold">Changed files</h3>
+            <section aria-label={tr("Changed files")} className="space-y-1">
+              <h3 className="text-sm font-semibold"><T k="Changed files" /></h3>
               <ul className="rounded-lg border">
                 {status.files.map((file) => (
                   <li key={file.path} className="flex items-center gap-2 border-b px-3 py-1 text-sm last:border-b-0">
@@ -367,25 +402,25 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
                     </span>
                     {!vibe && !status.merging && (
                       <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void discard(file.path)}>
-                        Discard
+                        <T k="Discard" />
                       </Button>
                     )}
                   </li>
                 ))}
               </ul>
-              {!vibe && <p className="text-muted-foreground text-xs">The Changes tab shows the lines.</p>}
+              {!vibe && <p className="text-muted-foreground text-xs"><T k="The Changes tab shows the lines." /></p>}
             </section>
           )}
           {!vibe && status.commits.length > 0 && (
-            <section aria-label="Commits" className="space-y-1">
-              <h3 className="text-sm font-semibold">Commits on this branch</h3>
+            <section aria-label={tr("Commits")} className="space-y-1">
+              <h3 className="text-sm font-semibold"><T k="Commits on this branch" /></h3>
               <ul className="rounded-lg border">
                 {status.commits.map((commit) => (
                   <li key={commit.sha} className="flex items-baseline gap-2 border-b px-3 py-1 text-sm last:border-b-0">
                     <code className="text-muted-foreground text-xs">{commit.sha}</code>
                     <span className="min-w-0 grow break-words">{commit.subject}</span>
                     <span className="text-muted-foreground shrink-0 text-xs">
-                      {commit.pushed ? new Date(commit.date).toLocaleDateString() : "not pushed"}
+                      {commit.pushed ? new Date(commit.date).toLocaleDateString() : <T k={"not pushed"} />}
                     </span>
                   </li>
                 ))}
@@ -396,36 +431,36 @@ export function Publish({ projectId, scope, active, ready, vibe }: Props) {
       )}
       {!status && notice && <p role="status" className="text-sm whitespace-pre-wrap">{notice.text}</p>}
       {ready && !status && notice && (
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void act("Checking…", async () => void (await load(true)))}>
-          Try again
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void act(tr("Checking…"), async () => void (await load(true)))}>
+          <T k="Try again" />
         </Button>
       )}
-      {!vibe && (
+      {!vibe && !repo && (
         <details open={!ready} className="rounded-lg border p-3">
-          <summary className="cursor-pointer text-sm font-semibold">Work on an issue or pull request</summary>
+          <summary className="cursor-pointer text-sm font-semibold"><T k="Work on an issue or pull request" /></summary>
           <form onSubmit={startIssue} className="flex flex-wrap items-center gap-2 pt-2">
             {issues && issues.length > 0 && (
               <select
-                aria-label="Open issues and pull requests" value={issues.some((i) => String(i.number) === number) ? number : ""}
+                aria-label={tr("Open issues and pull requests")} value={issues.some((i) => String(i.number) === number) ? number : ""}
                 onChange={(e) => setNumber(e.target.value)} className={cn(field, "min-w-0")}
               >
-                <option value="" disabled>Choose an open issue or pull request</option>
+                <option value="" disabled>{tr("Choose an open issue or pull request")}</option>
                 {issues.map((issue) => (
                   <option key={issue.number} value={issue.number}>
-                    #{issue.number} {issue.isPull ? "(PR) " : ""}{issue.title}
+                    #{issue.number} {issue.isPull ? <T k={"(PR) "} /> : ""}{issue.title}
                   </option>
                 ))}
               </select>
             )}
             <input
-              type="number" min={1} required aria-label="Issue or pull request number" placeholder="Issue or PR #"
+              type="number" min={1} required aria-label={tr("Issue or pull request number")} placeholder={tr("Issue or PR #")}
               value={number} onChange={(e) => setNumber(e.target.value)} className="w-36 rounded-md border p-2 text-sm"
             />
             <label className="flex items-center gap-1 text-sm">
               <input type="checkbox" checked={plan} onChange={(e) => setPlan(e.target.checked)} />
-              Plan first
+              <T k="Plan first" />
             </label>
-            <Button type="submit" variant="outline" disabled={busy}>Start task</Button>
+            <Button type="submit" variant="outline" disabled={busy}><T k="Start task" /></Button>
           </form>
         </details>
       )}

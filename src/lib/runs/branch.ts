@@ -7,11 +7,13 @@ import type { Db } from "@/db";
 import { conversations, messageImages, runEvents, runs } from "@/db/schema";
 import { ChangesError } from "@/lib/changes";
 import { MAX_TITLE } from "@/lib/tasks";
+import { inRepository, listProjectRepositories } from "@/lib/repositories";
 import { checkoutOf, createConversation, prepareCheckout, type CloneDeps, type Project } from "@/lib/workspaces";
 import { withWriteLock } from "@/sandbox/lock";
 
 import { appendHistory } from "./history";
 import type { Workspace } from "./tools";
+import { msg } from "@/lib/i18n";
 
 const notSteered = sql`coalesce(${runEvents.payload}->>'steered', 'false') <> 'true'`;
 
@@ -28,8 +30,8 @@ export async function branchConversation(
     .where(and(eq(conversations.projectId, project.id), eq(conversations.id, conversationId)));
   const [event] = source ? await db.select().from(runEvents)
     .where(and(eq(runEvents.conversationId, conversationId), eq(runEvents.id, eventId))) : [];
-  if (!event || !(step ? ["user", "text", "tool", "tool_result", "screenshot"] : ["user", "text"]).includes(event.type)) {
-    throw new ChangesError("There is no such message.");
+  if (!event || !(step ? ["user", "text", "tool", "tool_result", "screenshot", "display"] : ["user", "text"]).includes(event.type)) {
+    throw new ChangesError(msg("There is no such message."));
   }
   const own = event.type === "user" && !(event.payload as { steered?: boolean }).steered;
   const [next] = own ? [event] : await db.select().from(runEvents).where(and(
@@ -83,6 +85,10 @@ export async function branchConversation(
       }
     }
     await carryFiles(sandbox, from.workspace, to.workspace, before);
+    // Further repositories have no checkpoint per step: they come over as they are now.
+    for (const repository of await listProjectRepositories(db, project.id)) {
+      await carryFiles(inRepository(sandbox, repository), from.workspace, to.workspace);
+    }
   } catch (error) {
     console.error("Could not carry files to the branch:", error);
     note = "The files of the original task could not be copied, so this branch starts from the project's branch.";
@@ -126,7 +132,7 @@ export async function carryFiles(sandbox: Workspace, from: string, to: string, s
   await sandbox.ensure(to);
   await sandbox.ensure(from);
   const check = (result: Awaited<ReturnType<Workspace["exec"]>>) => {
-    if (result.exitCode !== 0 || result.truncated) throw new Error(String(result.stderr) || "The changes are too large.");
+    if (result.exitCode !== 0 || result.truncated) throw new Error(String(result.stderr) || msg("The changes are too large."));
     return result.stdout;
   };
   const head = String(check(await sandbox.exec(to, ["git", "rev-parse", "HEAD"]))).trim();

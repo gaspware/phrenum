@@ -16,6 +16,7 @@ const ENV_NAMES: Partial<Record<Provider, string>> = {
   openrouter: "OPENROUTER_API_KEY",
   google: "GEMINI_API_KEY",
   mistral: "MISTRAL_API_KEY",
+  lumo: "LUMO_API_KEY",
 };
 
 const purpose = (userId: string, provider: Provider) => `model-key:${userId}:${provider}`;
@@ -58,6 +59,25 @@ export async function getCredential(
   }
   const apiKey = decrypt(row.apiKey, purpose(userId, provider));
   return row.baseUrl ? { apiKey, baseUrl: row.baseUrl, models: row.models } : { apiKey };
+}
+
+/** ElevenLabs makes sounds but runs no agents, so it is not one of the model providers. */
+const soundPurpose = (userId: string) => `model-key:${userId}:elevenlabs`;
+
+export async function saveSoundKey(db: Db, userId: string, key: string | null) {
+  if (key === null) {
+    await db.delete(modelKeys).where(and(eq(modelKeys.userId, userId), eq(modelKeys.provider, "elevenlabs")));
+    return;
+  }
+  const apiKey = encrypt(key, soundPurpose(userId));
+  await db.insert(modelKeys).values({ userId, provider: "elevenlabs", apiKey })
+    .onConflictDoUpdate({ target: [modelKeys.userId, modelKeys.provider], set: { apiKey } });
+}
+
+export async function getSoundKey(db: Db, userId: string) {
+  const [row] = await db.select({ apiKey: modelKeys.apiKey }).from(modelKeys)
+    .where(and(eq(modelKeys.userId, userId), eq(modelKeys.provider, "elevenlabs")));
+  return row ? decrypt(row.apiKey, soundPurpose(userId)) : null;
 }
 
 /** Where each provider's key comes from. Safe to show: it holds no key material. */

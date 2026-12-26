@@ -1,6 +1,7 @@
 /** Minimal Docker Engine API client, used through the socket proxy. */
 import { request, type IncomingMessage, type RequestOptions } from "node:http";
 import { Duplex, type Readable } from "node:stream";
+import { msg } from "@/lib/i18n";
 
 export class DockerError extends Error {
   constructor(
@@ -106,6 +107,19 @@ export class Docker {
     return (text && response.headers["content-type"]?.includes("json") ? JSON.parse(text) : undefined) as T;
   }
 
+  /** Downloads an image. Docker reports a failure inside a successful response. */
+  async pull(image: string): Promise<void> {
+    const tag = image.includes("@") ? "" : (image.match(/:([^/:]+)$/)?.[1] ?? "latest");
+    const from = tag ? image.replace(new RegExp(`:${tag.replaceAll(".", "\\.")}$`), "") : image;
+    const path = `/images/create?fromImage=${encodeURIComponent(from)}${tag && `&tag=${encodeURIComponent(tag)}`}`;
+    const response = await this.send("POST", path);
+    const text = (await read(response)).toString();
+    const error = text.match(/"error":("(?:[^"\\]|\\.)*")/)?.[1];
+    if ((response.statusCode ?? 0) >= 400 || error) {
+      throw failure(response.statusCode ?? 0, error ? (JSON.parse(error) as string) : text, "POST", path);
+    }
+  }
+
   async exec(container: string, config: object, options: ExecOptions): Promise<ExecResult> {
     const { stdin, maxOutputBytes, signal } = options;
     const { Id } = await this.call<{ Id: string }>("POST", `/containers/${container}/exec`, {
@@ -125,7 +139,7 @@ export class Docker {
     for (let attempt = 0; ; attempt++) {
       const state = await this.call<{ Running: boolean; ExitCode: number }>("GET", `/exec/${Id}/json`);
       if (!state.Running) return { exitCode: state.ExitCode, ...output.result() };
-      if (attempt === 50) throw new Error("The command's output closed while it was still running");
+      if (attempt === 50) throw new Error(msg("The command's output closed while it was still running"));
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   }

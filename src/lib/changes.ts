@@ -1,10 +1,12 @@
 /** The uncommitted changes in a project's workspace: show, discard, commit. No token is involved. */
+import { decodeLines } from "./files/vba";
 import type { Db } from "@/db";
 import { deleteUserTokens, getUserToken, ReauthRequiredError } from "@/lib/auth/tokens";
 import { requireForge, type OtherForge } from "@/lib/forges/config";
 import { GitHubAuthError, type GitHubClient } from "@/lib/github";
 import type { Sandboxes } from "@/sandbox";
 import { withWriteLock } from "@/sandbox/lock";
+import { msg } from "@/lib/i18n";
 
 export type ChangesSandbox = Pick<Sandboxes, "ensure" | "exec">;
 /** `workspace` names the checkout's sandbox; the project's own id when left out. */
@@ -45,7 +47,7 @@ export async function onWorkingBranch<T>(sandbox: ChangesSandbox, project: Proje
   return withWriteLock(id, async () => {
     const head = await run(sandbox, id, [...GIT, "branch", "--show-current"]);
     if (head.stdout.toString().trim() !== project.workingBranch) {
-      throw new ChangesError(`The workspace is not on ${project.workingBranch}.`);
+      throw new ChangesError(msg(`The workspace is not on ${project.workingBranch}.`));
     }
     return task();
   });
@@ -54,7 +56,7 @@ export async function onWorkingBranch<T>(sandbox: ChangesSandbox, project: Proje
 export function diffChanges(sandbox: ChangesSandbox, project: Project) {
   return onWorkingBranch(sandbox, project, async () => {
     const { stdout, truncated } = await run(sandbox, project.workspace ?? project.id, ["sh", "-c", DIFF_SCRIPT]);
-    return { diff: stdout.toString(), truncated };
+    return { diff: decodeLines(stdout), truncated };
   });
 }
 
@@ -86,9 +88,9 @@ async function picked(sandbox: ChangesSandbox, id: string, paths: string[]) {
   const changed = await changedFiles(sandbox, id);
   const found = changed.filter((file) => paths.includes(file.path));
   if (!found.length || found.length !== new Set(paths).size) {
-    throw new ChangesError("The changed files are not what they were. Refresh and pick again.");
+    throw new ChangesError(msg("The changed files are not what they were. Refresh and pick again."));
   }
-  if (await isMerging(sandbox, id)) throw new ChangesError("A merge is in progress, so all files go together.");
+  if (await isMerging(sandbox, id)) throw new ChangesError(msg("A merge is in progress, so all files go together."));
   return found.flatMap((file) => (file.from ? [file.path, file.from] : [file.path]));
 }
 

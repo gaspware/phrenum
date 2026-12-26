@@ -3,10 +3,12 @@ import { and, asc, eq } from "drizzle-orm";
 
 import type { Db } from "@/db";
 import { projectVariables } from "@/db/schema";
+import { sharedVariables } from "@/lib/account-rules";
 import { decrypt, encrypt } from "@/lib/crypto";
 
 import { entryError, MAX_VARIABLES, type Entry } from "./rules";
 import { scrubber } from "./scrub";
+import { msg } from "@/lib/i18n";
 
 const purpose = (projectId: string, name: string) => `variable:${projectId}:${name}`;
 
@@ -39,7 +41,7 @@ export async function saveVariables(db: Db, projectId: string, entries: Entry[])
   const existing = await db.select({ name: projectVariables.name }).from(projectVariables)
     .where(eq(projectVariables.projectId, projectId));
   if (new Set([...existing, ...entries].map((v) => v.name)).size > MAX_VARIABLES) {
-    throw new VariableError(`A project can have ${MAX_VARIABLES} variables.`);
+    throw new VariableError(msg(`A project can have ${MAX_VARIABLES} variables.`));
   }
   await db.transaction(async (tx) => {
     for (const { name, value, secret } of entries) {
@@ -57,7 +59,9 @@ export async function deleteVariable(db: Db, projectId: string, name: string) {
 
 /** What a run needs: the environment for its commands, and how to keep secrets out of model input. */
 export async function projectEnv(db: Db, projectId: string) {
-  const variables = await load(db, projectId);
+  const own = await load(db, projectId);
+  const names = new Set(own.map((v) => v.name));
+  const variables = [...own, ...(await sharedVariables(db, projectId)).filter((v) => !names.has(v.name))];
   return {
     env: variables.map((v) => `${v.name}=${v.value}`),
     names: variables.map((v) => v.name),

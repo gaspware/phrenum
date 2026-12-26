@@ -6,6 +6,7 @@ import { conversations, queuedMessages, runs, workspaces } from "@/db/schema";
 import { holdCheckout, notifyIdle, RunActiveError, isRunActive } from "@/lib/runs/engine";
 import type { Project } from "@/lib/workspaces";
 import { Sandboxes } from "@/sandbox";
+import { msg } from "@/lib/i18n";
 
 export type Task = {
   id: string;
@@ -13,7 +14,8 @@ export type Task = {
   branch: string;
   /** Works in the project's first checkout, which other tasks can share. */
   shared: boolean;
-  state: "running" | "waiting" | "idle";
+  /** "failed": its latest run did. */
+  state: "running" | "waiting" | "failed" | "idle";
   /** Set while its result is being compared with another's. */
   compareId?: string | null;
   model?: string;
@@ -29,6 +31,9 @@ export async function listTasks(db: Db, project: Project): Promise<Task[]> {
     .where(eq(conversations.projectId, project.id)).orderBy(desc(conversations.createdAt));
   const running = new Set((await db.select({ id: runs.conversationId }).from(runs)
     .where(and(eq(runs.projectId, project.id), eq(runs.status, "running")))).map((r) => r.id));
+  const latest = await db.selectDistinctOn([runs.conversationId], { id: runs.conversationId, status: runs.status }).from(runs)
+    .where(eq(runs.projectId, project.id)).orderBy(runs.conversationId, desc(runs.createdAt));
+  const failed = new Set(latest.filter((r) => r.status === "failed").map((r) => r.id));
   const queued = new Set((await db.select({ id: queuedMessages.conversationId }).from(queuedMessages)
     .where(and(eq(queuedMessages.projectId, project.id), eq(queuedMessages.held, false)))).map((r) => r.id));
   return rows.map(({ id, title, workspaceId, pending, branch, compareId, model }) => ({
@@ -38,7 +43,7 @@ export async function listTasks(db: Db, project: Project): Promise<Task[]> {
     title,
     branch: branch ?? project.workingBranch,
     shared: !workspaceId,
-    state: running.has(id) ? "running" : queued.has(id) || pending !== null ? "waiting" : "idle",
+    state: running.has(id) ? "running" : queued.has(id) || pending !== null ? "waiting" : failed.has(id) ? "failed" : "idle",
   }));
 }
 
@@ -64,7 +69,7 @@ export async function deleteTask(
   const { workspaceId } = conversation;
   const workspace = workspaceId ?? projectId;
   const [run] = await db.select().from(runs).where(and(eq(runs.conversationId, conversationId), eq(runs.status, "running")));
-  if (run || (workspaceId && isRunActive(workspace))) throw new RunActiveError("Stop the task before deleting it.");
+  if (run || (workspaceId && isRunActive(workspace))) throw new RunActiveError(msg("Stop the task before deleting it."));
   if (!workspaceId) {
     await db.delete(conversations).where(eq(conversations.id, conversationId));
     return true;

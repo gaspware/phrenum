@@ -9,6 +9,8 @@ import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Db } from "@/db";
+import { addTask, getBoard, setBoard } from "@/lib/board";
+import { startQueuedTasks } from "@/lib/board/runner";
 import * as schema from "@/db/schema";
 import type { ModelClient, ModelResponse } from "@/lib/agents/client";
 import { saveModelKey } from "@/lib/agents/keys";
@@ -120,7 +122,7 @@ const deps = (client: ModelClient): ScheduleDeps => ({
 
 const input: ScheduleInput = {
   name: "Nightly", prompt: "Update things", days: [0, 1, 2, 3, 4, 5, 6], time: "03:00", timeZone: "UTC",
-  openPullRequest: false, maxTokens: 100_000, maxUsd: null,
+  openPullRequest: false, testsOnly: false, maxTokens: 100_000, maxUsd: null,
 };
 
 beforeAll(async () => {
@@ -221,6 +223,30 @@ describe("scheduled runs", () => {
     expect(pulls).toEqual([]);
   });
 
+  const then = (first: ModelClient, rest: ModelClient): ModelClient => {
+    let calls = 0;
+    return (...args) => (calls++ < 4 ? first(...args) : rest(...args));
+  };
+
+  it("marks a task not done after two more tries", async () => {
+    await db.update(schema.projects).set({ doneRules: { files: ["CHANGELOG.md"] } });
+    await saveSchedule(db, project, { ...input, openPullRequest: true });
+    expect(await go(then(writer(), idle))).toMatchObject({ status: "failed" });
+    const notices = (await db.select().from(schema.runEvents).orderBy(schema.runEvents.id))
+      .filter((e) => e.type === "notice").map((e) => (e.payload as { text: string }).text);
+    expect(notices.map((text) => text.split(/[:.]/)[0])).toEqual([
+      "Not done yet, trying again (1 of 2)", "Not done yet, trying again (2 of 2)", "Not done",
+    ]);
+    expect(pulls).toEqual([]);
+  });
+
+  it("opens no pull request when a test-writing run changed other files", async () => {
+    await saveSchedule(db, project, { ...input, openPullRequest: true, testsOnly: true });
+    expect(await go(writer())).toMatchObject({ status: "failed" });
+    expect(pulls).toEqual([]);
+    expect(branches()).toEqual(["main"]);
+  });
+
   it("frees the sandbox of a run with nothing to do", async () => {
     await saveSchedule(db, project, { ...input, openPullRequest: true });
     expect(await go(idle)).toMatchObject({ status: "unchanged" });
@@ -234,5 +260,19 @@ describe("scheduled runs", () => {
     expect(await go(writer())).toMatchObject({ status: "failed" });
     const events = await db.select().from(schema.runEvents).where(eq(schema.runEvents.type, "notice"));
     expect(JSON.stringify(events)).toContain("schedule token budget");
+  });
+});
+
+describe("task board", () => {
+  it("runs a queued task, opens its pull request and turns the queue off", async () => {
+    await addTask(db, project.userId, { projectId: project.id, prompt: "Add b.txt", openPullRequest: true });
+    await setBoard(db, project.userId, true);
+    await Promise.all(await startQueuedTasks(deps(writer())));
+    const [task] = (await getBoard(db, project.userId)).started;
+    expect(task).toMatchObject({ status: "opened", pullRequest: "https://github.com/ada/app/pull/7" });
+    expect(pulls).toMatchObject([{ base: "main", title: "Add b.txt" }]);
+    expect(discarded).toHaveLength(1);
+    await startQueuedTasks(deps(idle));
+    expect((await getBoard(db, project.userId)).running).toBe(false);
   });
 });

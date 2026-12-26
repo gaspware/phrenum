@@ -10,6 +10,7 @@ import { headTail } from "@/lib/agents/truncate";
 import { launchPreview, previewStatus, suggestPreview, validPort } from "@/lib/preview/process";
 import type { Workspace } from "@/lib/runs/tools";
 import type { ProjectEnv } from "@/lib/variables";
+import { msg } from "@/lib/i18n";
 
 export const BROWSER = "/usr/local/lib/plenum/browser.mjs";
 const START_SECONDS = 90;
@@ -31,7 +32,7 @@ export type BrowserResult = {
   shot?: Screenshot;
 };
 
-type Context = {
+export type BrowserContext = {
   db: Db;
   sandbox: Workspace;
   projectId: string;
@@ -42,14 +43,15 @@ type Context = {
 
 const ACTIONS = ["open", "click", "type", "press", "scroll", "read", "screenshot"];
 
-export async function browse(context: Context, input: unknown): Promise<BrowserResult> {
+/** `game` allows the playtest's actions, whose input lib/games has checked. */
+export async function browse(context: BrowserContext, input: unknown, game = false): Promise<BrowserResult> {
   const { sandbox, workspace, signal, secrets } = context;
   const args = (input ?? {}) as Record<string, unknown>;
   const action = String(args.action);
-  if (!ACTIONS.includes(action)) throw new Error(`"action" must be one of ${ACTIONS.join(", ")}`);
+  if (!ACTIONS.includes(action) && !(game && ["point", "hold", "look"].includes(action))) throw new Error(`"action" must be one of ${ACTIONS.join(", ")}`);
   signal.throwIfAborted();
   const request: Record<string, unknown> = { action };
-  for (const key of ["ref", "text", "key", "direction", "screen"]) request[key] = args[key];
+  for (const key of ["ref", "text", "key", "direction", "screen", ...(game ? ["x", "y", "keys", "ms"] : [])]) request[key] = args[key];
   if ((action === "click" || action === "type") && !Number.isInteger(args.ref)) {
     throw new Error('"ref" must be the number of an element on the page');
   }
@@ -66,7 +68,7 @@ export async function browse(context: Context, input: unknown): Promise<BrowserR
   try {
     reply = JSON.parse(result.stdout.toString()) as Reply;
   } catch {
-    throw new Error(result.timedOut ? "The browser timed out." : 'The browser is not running. Use "open" first.');
+    throw new Error(result.timedOut ? msg("The browser timed out.") : msg('The browser is not running. Use "open" first.'));
   }
   if (!reply.ok) throw new Error(secrets.scrub(reply.error));
   // Scrubbed before any cut, which could otherwise split a secret.
@@ -84,21 +86,21 @@ export async function browse(context: Context, input: unknown): Promise<BrowserR
 }
 
 /** A sandbox made before the image had a browser is recreated once. The files in the workspace stay. */
-async function ensureBrowser({ sandbox, workspace, signal }: Context) {
+async function ensureBrowser({ sandbox, workspace, signal }: BrowserContext) {
   const present = async () => (await sandbox.exec(workspace, ["test", "-f", BROWSER], { signal })).exitCode === 0;
   if (await present()) return;
   await sandbox.upgrade?.(workspace);
-  if (!(await present())) throw new Error("The sandbox image has no browser yet. Plenum needs to be redeployed.");
+  if (!(await present())) throw new Error(msg("The sandbox image has no browser yet. Plenum needs to be redeployed."));
 }
 
 /** The address to open, after starting the app if nothing answers on its port. */
-async function serve({ db, sandbox, projectId, workspace, signal, secrets }: Context, args: Record<string, unknown>) {
+async function serve({ db, sandbox, projectId, workspace, signal, secrets }: BrowserContext, args: Record<string, unknown>) {
   const [project] = await db.select({ command: projects.previewCommand, port: projects.previewPort }).from(projects)
     .where(eq(projects.id, projectId));
   const path = typeof args.url === "string" && args.url ? args.url : "/";
   const local = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::(\d+))?(\/.*)?$/i.exec(path);
   if (!local && /^[a-z][a-z0-9+.-]*:|^\/\//i.test(path)) {
-    throw new Error("Only the app in the sandbox can be opened. Give a path, such as /settings.");
+    throw new Error(msg("Only the app in the sandbox can be opened. Give a path, such as /settings."));
   }
   const given = typeof args.command === "string" ? args.command.trim() : "";
   const asked = local?.[1] ? Number(local[1]) : args.port;
@@ -106,7 +108,7 @@ async function serve({ db, sandbox, projectId, workspace, signal, secrets }: Con
     ? await suggestPreview(sandbox, workspace) : null;
   const port = asked ?? project?.port ?? suggested?.port;
   if (!validPort(port)) {
-    throw new Error('Give "command", which starts the app, and "port", which it listens on (1024 to 65535).');
+    throw new Error(msg('Give "command", which starts the app, and "port", which it listens on (1024 to 65535).'));
   }
   const address = `http://localhost:${port}${local ? (local[2] ?? "/") : `/${path.replace(/^\/+/, "")}`}`;
 
@@ -114,7 +116,7 @@ async function serve({ db, sandbox, projectId, workspace, signal, secrets }: Con
   if (status.state === "running" && !given) return address;
   const command = given || project?.command || suggested?.command;
   if (status.state !== "starting" || given) {
-    if (!command) throw new Error('Nothing answers on that port. Give "command" to start the app.');
+    if (!command) throw new Error(msg('Nothing answers on that port. Give "command" to start the app.'));
     await launchPreview(sandbox, workspace, command, port, secrets.env);
   }
   for (let second = 0; second < START_SECONDS; second++) {
