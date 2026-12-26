@@ -1,23 +1,9 @@
-/** Test and live versions on Coolify: what was tested goes live, and nothing else. */
+/** Promoting on Coolify: what was tested goes live, and nothing else. Server only. */
 import { api, encodeRef, GitHubRequestError } from "@/lib/github-app";
 import { msg } from "@/lib/i18n";
 
-import { CoolifyError, type coolify, type Deployment } from "./coolify";
-
-export const ENVIRONMENTS = ["test", "live"] as const;
-export type Environment = (typeof ENVIRONMENTS)[number];
-
-const SHA = /^[0-9a-f]{40}$/i;
-
-/** The commit that is on the test version now: the newest finished deployment's. */
-export const testedCommit = (deployments: Deployment[]) =>
-  deployments.find((d) => d.status === "finished" && SHA.test(d.sha))?.sha ?? null;
-
-/** Finished deployments that can be put back, one for each commit other than the current one. */
-export function rollbackTargets(deployments: Deployment[]) {
-  const done = deployments.filter((d) => d.status === "finished" && SHA.test(d.sha));
-  return done.filter((d, i) => d.sha !== done[0].sha && done.findIndex((other) => other.sha === d.sha) === i);
-}
+import { CoolifyError, type coolify } from "./coolify";
+import { testedCommit } from "./versions";
 
 /** `owner/name` of a repository, however Coolify writes it. */
 const slug = (repository: string) =>
