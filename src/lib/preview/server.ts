@@ -11,7 +11,7 @@ import { BRIDGE_PATH, bridgeScript } from "./bridge";
 import { PREVIEW_PORT, previewConfig } from "./config";
 import { PHONE_PARAM, pairings } from "./phone";
 import { cookieName, downstreamHeaders, injectScript, readCookie, upstreamHeaders } from "./headers";
-import { checkTestPassword, findTestLink, testTarget } from "./test-links";
+import { unlockTestLink, findTestLink, testTarget } from "./test-links";
 import { grantedProject, openGrant, openTest, readTicket, safePath, sealGrant, sealTest, type Grant } from "./ticket";
 
 type Target = { projectId: string; port: number };
@@ -68,7 +68,7 @@ const defaults: Deps = {
   connect: (projectId, port) => new Sandboxes().tunnel(projectId, port),
   tests: {
     find: (token) => findTestLink(getDb(), token),
-    check: (token, password) => checkTestPassword(getDb(), token, password),
+    check: (token, password) => unlockTestLink(getDb(), token, password),
     resolve: cached((id) => testTarget(getDb(), id)),
   },
 };

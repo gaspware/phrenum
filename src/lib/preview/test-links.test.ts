@@ -11,7 +11,7 @@ import * as schema from "@/db/schema";
 
 import { createPreviewServer, type Deps } from "./server";
 import {
-  checkTestPassword, createTestLink, findTestLink, listTestLinks, revokeTestLink, testedWorkspaces, testTarget,
+  unlockTestLink, createTestLink, findTestLink, listTestLinks, revokeTestLink, testedWorkspaces, testTarget,
 } from "./test-links";
 
 let db: Db;
@@ -35,8 +35,8 @@ beforeEach(async () => {
 describe("test links", () => {
   it("opens with the password until revoked or expired", async () => {
     const token = await createTestLink(db, project, "correct horse", 1);
-    expect(await checkTestPassword(db, token, "wrong password")).toBeFalsy();
-    const link = (await checkTestPassword(db, token, "correct horse"))!;
+    expect(await unlockTestLink(db, token, "wrong password")).toBeFalsy();
+    const link = (await unlockTestLink(db, token, "correct horse"))!;
     expect(await testTarget(db, link.id)).toEqual({ projectId: project.workspace, port: 3000 });
     expect(await testedWorkspaces(db)).toEqual([project.workspace]);
     const later = new Date(Date.now() + 3_700_000);

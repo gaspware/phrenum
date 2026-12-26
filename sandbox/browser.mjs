@@ -18,7 +18,9 @@ const KEYS = {
   ArrowRight: [39], ArrowDown: [40],
 };
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// A wait asked for by a model is capped, well under the time after which the browser is taken for stuck.
+const MAX_SLEEP_MS = 30_000;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms > MAX_SLEEP_MS ? MAX_SLEEP_MS : ms));
 
 /* ---- Runs in the page ---- */
 
@@ -373,6 +375,7 @@ async function daemon() {
         clearTimeout(idle);
         // A page stuck in a script must not take the browser with it for good.
         const stuck = setTimeout(quit, 40_000);
+        res.setHeader("content-type", "application/json");
         try {
           res.end(JSON.stringify(await act(JSON.parse(body))));
         } catch (error) {

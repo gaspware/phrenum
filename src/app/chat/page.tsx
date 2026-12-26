@@ -40,7 +40,7 @@ export default async function QuickChats() {
               <label className="min-w-0 flex-1 text-sm">
                 <T k="Model" />
                 <select name="model" defaultValue={last && models.includes(last) ? last : models[0]} className={field}>
-                  {models.map((m) => <option key={m} value={m}>{m.replace("|", " / ")}</option>)}
+                  {models.map((m) => <option key={m} value={m}>{m.replaceAll("|", " / ")}</option>)}
                 </select>
               </label>
               <Button type="submit"><T k="New chat" /></Button>

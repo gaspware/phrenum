@@ -59,7 +59,7 @@ export async function findTestLink(db: Db, token: string, now = new Date()) {
   return link ?? null;
 }
 
-export async function checkTestPassword(db: Db, token: string, password: string) {
+export async function unlockTestLink(db: Db, token: string, password: string) {
   const link = await findTestLink(db, token);
   return link && (await verifyPassword(password, link.passwordHash)) ? link : null;
 }

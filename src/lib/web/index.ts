@@ -26,7 +26,7 @@ const provider = () =>
 
 export const canSearch = () => provider() !== null;
 
-const oneLine = (value: unknown, max: number) => String(value ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+const oneLine = (value: unknown, max: number) => String(value ?? "").replace(/<[^>]*>/g, "").replace(/</g, "").replace(/\s+/g, " ").trim().slice(0, max);
 
 type Hit = { title?: unknown; url?: unknown; description?: unknown; content?: unknown };
 
