@@ -43,7 +43,7 @@ export async function publishPackage(registry: Registry, file: string, data: Buf
   const { name, version } = describePackage(registry, file, data);
   let request: [string, RequestInit];
   if (registry === "npm") {
-    request = [`https://registry.npmjs.org/${name.replace("/", "%2f")}`, {
+    request = [`https://registry.npmjs.org/${name.replaceAll("/", "%2f")}`, {
       method: "PUT", body: JSON.stringify(npmDocument(data)),
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "user-agent": "Plenum" },
     }];

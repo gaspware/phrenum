@@ -26,7 +26,16 @@ const provider = () =>
 
 export const canSearch = () => provider() !== null;
 
-const oneLine = (value: unknown, max: number) => String(value ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+/** Removes tags and any "<" left over, until nothing changes. */
+function stripTags(text: string) {
+  let before: string;
+  do {
+    before = text;
+    text = text.replace(/<[^>]*>|</g, "");
+  } while (text !== before);
+  return text;
+}
+const oneLine = (value: unknown, max: number) => stripTags(String(value ?? "")).replace(/\s+/g, " ").trim().slice(0, max);
 
 type Hit = { title?: unknown; url?: unknown; description?: unknown; content?: unknown };
 

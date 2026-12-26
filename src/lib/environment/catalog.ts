@@ -68,7 +68,7 @@ export function imageProblem(reference: string, extra = ""): string | null {
   const [first, ...rest] = reference.split("/");
   const registry = rest.length && (/[.:]/.test(first) || first === "localhost") ? first : "docker.io";
   const allowed = [...REGISTRIES, ...extra.split(/[\s,]+/).filter(Boolean)];
-  return allowed.includes(registry) ? null : `Images may come from: ${allowed.join(", ")}.`;
+  return allowed.some((name) => name === registry) ? null : `Images may come from: ${allowed.join(", ")}.`;
 }
 
 /** Tells Plenum's agents what runs beside the sandbox. */

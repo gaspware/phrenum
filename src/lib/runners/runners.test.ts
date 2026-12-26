@@ -53,7 +53,7 @@ describe("docker beside the sandbox", () => {
 });
 
 describe("tunnel", () => {
-  const upstream = createServer((req, res) => res.end(`${req.method} ${req.url}`));
+  const upstream = createServer((req, res) => res.setHeader("content-type", "text/plain").end(`${req.method} ${req.url}`));
   afterAll(() => void upstream.close());
 
   it("carries a request to the computer and the answer back", async () => {
