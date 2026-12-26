@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { App, Deployment } from "./coolify";
-import { promote, rollbackTargets, testedCommit, type Branches } from "./environments";
+import { promote, type Branches } from "./environments";
+import { rollbackTargets, testedCommit } from "./versions";
 
 const a = "a".repeat(40);
 const b = "b".repeat(40);
