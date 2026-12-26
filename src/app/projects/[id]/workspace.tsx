@@ -48,6 +48,8 @@ import { ClaudeChat } from "./claude-chat";
 import { DatabasePanel } from "./database";
 import { NetworkRequests } from "./network-requests";
 import { OutputsPanel } from "./outputs";
+import { GoalsPanel } from "./goals";
+import { TeamPanel } from "./team";
 import { GuidePanel } from "./guide";
 import { PluginButtons } from "./plugin-buttons";
 import { TerminalPanel, type TerminalHandle } from "./terminal";
@@ -121,8 +123,8 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   const ci = useCi(projectId);
   const githubAlert = useGitHubAlert(projectId, scope);
   const offered = (vibe ? VIBE_VIEWS.filter((name) => name !== "plan" || hasPlan) : VIEWS.map((v) => v.id))
-    .filter((name) => !terminalProject || name !== "plan")
-    .filter((name) => owner || name !== "github");
+    .filter((name) => !terminalProject || (name !== "plan" && name !== "goals" && name !== "team"))
+    .filter((name) => owner || (name !== "github" && name !== "goals"));
   /** A view that vibe mode hides gives way to the preview. */
   const shown: ViewId = (offered as readonly ViewId[]).includes(view) ? view : "preview";
   /** Tabs that suit the project, and the open one. The rest wait under More. */
@@ -190,6 +192,12 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
     writeStored(recentKey, remember(readStored<string[]>(recentKey, []), next, MAX_RECENT));
     setView("editor");
     setMobile("editor");
+  }
+
+  /** From the goals and team tabs. A task made on the server is not listed yet. */
+  function openTask(id: string) {
+    void reload().then(() => select(id));
+    setMobile("chat");
   }
 
   function started(id: string, title: string) {
@@ -437,6 +445,13 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "plan" && "hidden")}>
               <div ref={setPlanTarget} />
+            </div>
+            <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "goals" && "hidden")}>
+              {shown === "goals" && <GoalsPanel projectId={projectId} onOpenTask={openTask} />}
+            </div>
+            <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "team" && "hidden")}>
+              {/* Only when open: it asks every few seconds. */}
+              {shown === "team" && <TeamPanel projectId={projectId} onOpenTask={openTask} />}
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "changes" && "hidden")}>
               {ready ? <Changes key={scope} projectId={projectId} scope={scope} active={shown === "changes"} reviewable={!terminalProject} /> : <NoCheckout />}

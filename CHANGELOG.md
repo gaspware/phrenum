@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Goals** (project tab): set a goal, a budget and a deadline; agents work through it in steps, report after each, and stop to ask when stuck.
+- **Team** (project tab): see which agents are working, on what and at what cost, and redirect or stop any of them.
+
 ## 1.2.0 (2026-12-26)
 
 - **Proton Lumo**: a model provider (Lumo API key) and, with `lumo` in `TERMINAL_AGENTS`, the Lumo Code terminal agent.

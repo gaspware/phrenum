@@ -16,6 +16,8 @@ export const VIEWS = [
   { id: "editor", label: msg("Editor") },
   { id: "preview", label: msg("preview") },
   { id: "plan", label: msg("plan") },
+  { id: "goals", label: msg("goals") },
+  { id: "team", label: msg("team") },
   { id: "changes", label: msg("changes") },
   {
     id: "database", label: msg("database"),

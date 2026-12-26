@@ -13,6 +13,7 @@ import type { DevSetup } from "../lib/devcontainer/rules";
 import type { Kind } from "@/lib/memory/rules";
 import type { PlanStatus } from "@/lib/plans/rules";
 import type { RunStatus as ScheduleStatus } from "../lib/schedules/rules";
+import type { GoalStatus } from "@/lib/goals/rules";
 import type { McpTool } from "@/lib/mcp/rules";
 
 const id = () => uuid().primaryKey().defaultRandom();
@@ -670,6 +671,8 @@ export const modelUsage = pgTable(
     repository: text().notNull(),
     runId: uuid().notNull(),
     slot: agentSlot().notNull(),
+    /** The helper's thread that made the call. Null for the orchestrator and calls outside a run. */
+    threadId: uuid(),
     provider: text().notNull(),
     model: text().notNull(),
     inputTokens: integer().notNull(),
@@ -1100,4 +1103,44 @@ export const appChecks = pgTable(
     at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index().on(t.projectId, t.at)],
+);
+
+/** Work toward an objective, taken in runs one after another, within its own budget and deadline. */
+export const goals = pgTable(
+  "goals",
+  {
+    id: id(),
+    projectId: uuid().notNull().references(() => projects.id, { onDelete: "cascade" }),
+    objective: text().notNull(),
+    status: text().$type<GoalStatus>().notNull().default("active"),
+    /** Why it is not active: the agents' question, or what ran out. */
+    reason: text(),
+    maxSteps: integer().notNull(),
+    maxTokens: integer().notNull(),
+    maxUsd: doublePrecision(),
+    deadline: timestamp({ withTimezone: true }).notNull(),
+    openPullRequest: boolean().notNull().default(false),
+    /** The goal's own task, on its own branch. Made when the first step starts. */
+    conversationId: uuid().references(() => conversations.id, { onDelete: "set null" }),
+    /** A step is running. */
+    busy: boolean().notNull().default(false),
+    /** What the person wrote on resuming, for the next step. */
+    note: text(),
+    pullRequest: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.projectId), index().on(t.status)],
+);
+
+export const goalSteps = pgTable(
+  "goal_steps",
+  {
+    id: id(),
+    goalId: uuid().notNull().references(() => goals.id, { onDelete: "cascade" }),
+    runId: uuid().notNull(),
+    report: text().notNull().default(""),
+    createdAt: createdAt(),
+    finishedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.goalId)],
 );
