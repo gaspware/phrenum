@@ -1,4 +1,4 @@
-import { Activity, ChartColumn, FolderGit2, LogOut, Search, Settings } from "lucide-react";
+import { Activity, FolderGit2, LogOut, Search, Settings } from "lucide-react";
 import { msg } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
@@ -15,7 +15,6 @@ import { stopsFor } from "@/lib/stop/state";
 const LINKS = [
   ["/", msg("Projects"), FolderGit2],
   ["/audit", msg("Activity"), Activity],
-  ["/usage", msg("Usage"), ChartColumn],
   ["/settings", msg("Settings"), Settings],
 ] as const;
 
@@ -53,7 +52,7 @@ export async function AppHeader({ current, login }: { current?: (typeof LINKS)[n
       </header>
       {stops.length > 0 && <Stopped mine={stops.some((s) => s.id === user!.id)} />}
       {/* On phones: a bar at the bottom, within reach of a thumb. Outside the header, whose blur would hold it. */}
-      <nav data-tabbar aria-label={tr("Main")} className="bg-card fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t px-2 py-1 sm:hidden">
+      <nav data-tabbar aria-label={tr("Main")} className="bg-card fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t px-2 py-1 sm:hidden">
         <Links current={current} />
       </nav>
     </>

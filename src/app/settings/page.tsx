@@ -6,6 +6,7 @@ import { T } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
 import { AppHeader } from "@/components/app-header";
 import { Alert, Card, field, OWNER_PAGES, Page, Tabs } from "@/components/page";
+import { SettingsSections } from "@/components/settings-sections";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { countModels, discoverModels } from "@/lib/agents/discovery";
@@ -71,11 +72,11 @@ export default async function AccountSettings({ searchParams }: PageProps<"/sett
             <T k="{total} {a1} available. <0>Check again</0>" v={{ total: total, a1: total === 1 ? tr("model") : tr("models") }} c={[<a key="0" className="underline" href="/settings?check" />]} />
           </p>
         )}
-        <Tabs
-          label={tr("Sections")} sticky
-          links={[["#models", tr("Models")], ["#account", tr("Account")], ["#connections", tr("Connections")], ["#agents", tr("Prompts and agents")], ["#alerts", tr("Alerts")]]}
-        />
-        <div id="models" className="scroll-mt-20 space-y-3">
+        <SettingsSections
+          label={tr("Sections")}
+          groups={[["models", tr("Models")], ["account", tr("Account")], ["connections", tr("Connections")], ["agents", tr("Prompts and agents")], ["alerts", tr("Alerts")]]}
+        >
+        <div id="models" data-group="models" className="scroll-mt-32 space-y-3">
           {providers.filter((p) => !isLocalProvider(p.provider)).map(({ provider, source, result }) => (
             <Card key={provider} className="p-0 sm:p-0">
             {/* Folded until there is something to see, so six providers fit on a screen. */}
@@ -142,28 +143,28 @@ export default async function AccountSettings({ searchParams }: PageProps<"/sett
           ))}
           <LocalModels />
           <ProviderCheck />
+          {/* Plain links, so the providers are asked again. */}
+          {total === 0 && <Button asChild variant="outline" size="sm"><a href="/settings?check"><T k="Check again" /></a></Button>}
+          {enabledAgents().length > 0 && (
+            <Card className="space-y-3">
+              <h2 className="font-semibold"><T k="Terminal agents" /></h2>
+              {claude === "signed-out" && <p role="status" className="text-sm"><T k="The saved login was deleted." /></p>}
+              {claude === "failed" && <p role="alert" className="text-destructive text-sm"><T k="Could not delete the login. Try again." /></p>}
+              <p className="text-muted-foreground text-sm">
+                <T k="You sign in inside a task, next to the terminal. Each login stays on this server until you delete it here, which also closes that agent’s running sessions." />
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {enabledAgents().map((agent) => (
+                  <form key={agent} method="post" action="/api/settings/claude">
+                    <input type="hidden" name="agent" value={agent} />
+                    <Button type="submit" variant="outline"><T k="Sign out of {name}" v={{ name: AGENTS[agent].name }} /></Button>
+                  </form>
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
-        {/* Plain links, so the providers are asked again. */}
-        {total === 0 && <Button asChild variant="outline" size="sm"><a href="/settings?check"><T k="Check again" /></a></Button>}
-        {enabledAgents().length > 0 && (
-          <Card className="space-y-3">
-            <h2 className="font-semibold"><T k="Terminal agents" /></h2>
-            {claude === "signed-out" && <p role="status" className="text-sm"><T k="The saved login was deleted." /></p>}
-            {claude === "failed" && <p role="alert" className="text-destructive text-sm"><T k="Could not delete the login. Try again." /></p>}
-            <p className="text-muted-foreground text-sm">
-              <T k="You sign in inside a task, next to the terminal. Each login stays on this server until you delete it here, which also closes that agent’s running sessions." />
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {enabledAgents().map((agent) => (
-                <form key={agent} method="post" action="/api/settings/claude">
-                  <input type="hidden" name="agent" value={agent} />
-                  <Button type="submit" variant="outline"><T k="Sign out of {name}" v={{ name: AGENTS[agent].name }} /></Button>
-                </form>
-              ))}
-            </div>
-          </Card>
-        )}
-        <div id="account" className="scroll-mt-20 space-y-6">
+        <div id="account" data-group="account" className="scroll-mt-32 space-y-6">
           <Card className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold"><T k="Sign-in and security" /></h2>
             <Button asChild size="sm" variant="outline"><a href="/settings/security"><T k="Passwords, passkeys, two-factor" /></a></Button>
@@ -172,21 +173,22 @@ export default async function AccountSettings({ searchParams }: PageProps<"/sett
           <Computers initial={await listRunners(getDb(), user.id)} origin={appUrl("").toString().replace(/\/$/, "")} version={VERSION} />
           <ApiTokens initial={await listApiTokens(getDb(), user.id)} origin={appUrl("").toString().replace(/\/$/, "")} />
         </div>
-        <div id="connections" className="scroll-mt-20 space-y-6 empty:hidden">
+        <div id="connections" data-group="connections" className="scroll-mt-32 space-y-6 empty:hidden">
           <Forges userId={user.id} connected={connected} failed={failed} />
           <SoundKey userId={user.id} />
           <Coolify userId={user.id} result={typeof coolify === "string" ? coolify : undefined} />
         </div>
-        <div id="agents" className="scroll-mt-20 space-y-6">
+        <div id="agents" data-group="agents" className="scroll-mt-32 space-y-6">
           <SharedRules userId={user.id} result={typeof rules === "string" ? rules : undefined} />
           <Prompts userId={user.id} result={typeof prompt === "string" ? prompt : undefined} />
           <Skills userId={user.id} result={typeof skill === "string" ? skill : undefined} />
           <CustomAgents userId={user.id} result={typeof agent === "string" ? agent : undefined} />
         </div>
-        <div id="alerts" className="scroll-mt-20 space-y-6">
+        <div id="alerts" data-group="alerts" className="scroll-mt-32 space-y-6">
           <Alerts userId={user.id} result={typeof alerts === "string" ? alerts : undefined} />
           <Chat userId={user.id} result={typeof chat === "string" ? chat : undefined} />
         </div>
+        </SettingsSections>
       </Page>
     </>
   );

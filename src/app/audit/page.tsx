@@ -5,7 +5,7 @@ import { T } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
 import { AppHeader } from "@/components/app-header";
 import { LocalTime } from "@/components/local-time";
-import { Card, Page } from "@/components/page";
+import { Card, HISTORY_PAGES, Page, Tabs } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { auditedRepositories, listAudit, type AuditType } from "@/lib/audit";
@@ -38,6 +38,7 @@ export default async function Audit({ searchParams }: PageProps<"/audit">) {
     <>
       <AppHeader current="/audit" login={user.login} />
       <Page title={tr("Activity")} intro={tr("Who or what ran, published, deployed or used a key, across your projects.")}>
+        <Tabs label={tr("History")} current="/audit" links={HISTORY_PAGES} />
         <form className="flex flex-wrap items-center gap-2">
           <select name="type" defaultValue={type} aria-label={tr("Kind")} className={select}>
             <option value="">{tr("Everything")}</option>
