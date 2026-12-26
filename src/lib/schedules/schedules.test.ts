@@ -22,6 +22,9 @@ import type { GitCommand } from "@/sandbox/clone";
 import { listSchedules, runNow, saveSchedule, setEnabled } from "./index";
 import { claimDue, recoverSchedules, startPending, type ScheduleDeps } from "./runner";
 import { parseSchedule, type ScheduleInput } from "./rules";
+import { createGoal, listGoals } from "@/lib/goals";
+import { advanceGoals } from "@/lib/goals/runner";
+import { teamView } from "@/lib/team";
 
 vi.mock("@/lib/auth/tokens", () => ({ getUserToken: async () => "user-token" }));
 
@@ -259,7 +262,7 @@ describe("scheduled runs", () => {
     await db.update(schema.schedules).set({ maxTokens: 1 });
     expect(await go(writer())).toMatchObject({ status: "failed" });
     const events = await db.select().from(schema.runEvents).where(eq(schema.runEvents.type, "notice"));
-    expect(JSON.stringify(events)).toContain("schedule token budget");
+    expect(JSON.stringify(events)).toContain("task token budget");
   });
 });
 
@@ -274,5 +277,36 @@ describe("task board", () => {
     expect(discarded).toHaveLength(1);
     await startQueuedTasks(deps(idle));
     expect((await getBoard(db, project.userId)).running).toBe(false);
+  });
+});
+
+describe("goals", () => {
+  const limits = () => ({ maxSteps: 2, maxTokens: 100_000, maxUsd: null, deadline: new Date(Date.now() + 3_600_000) });
+  const goal = async () => (await listGoals(db, project.id))[0];
+  const answer = (text: string): ModelClient => async () => say(text);
+  const take = async (client: ModelClient) => Promise.all(await advanceGoals(deps(client)));
+
+  it("takes steps until the agents say it is reached", async () => {
+    await createGoal(db, project, "Add b.txt", limits(), false);
+    await take(answer("Started.\nGOAL: CONTINUE"));
+    expect(await goal()).toMatchObject({ status: "active", busy: false, steps: [{ report: "Started.\nGOAL: CONTINUE" }] });
+    let working: Awaited<ReturnType<typeof teamView>> = [];
+    await take(async () => {
+      working = await teamView(db, project.id);
+      return say("Finished.\nGOAL: DONE");
+    });
+    expect(working).toMatchObject([{ members: [{ threadId: null }] }]);
+    expect(await goal()).toMatchObject({ status: "done", steps: { length: 2 } });
+    expect((await goal()).tokens).toBeGreaterThan(0);
+    expect(await teamView(db, project.id)).toEqual([]);
+  });
+
+  it("stops to ask, and ends when its steps are used", async () => {
+    await createGoal(db, project, "Pick a database", limits(), false);
+    await take(answer("GOAL: BLOCKED: which one?"));
+    expect(await goal()).toMatchObject({ status: "paused", reason: "which one?" });
+    await db.update(schema.goals).set({ status: "active", maxSteps: 1 });
+    await take(idle);
+    expect(await goal()).toMatchObject({ status: "ended", reason: "All its steps are used.", steps: { length: 1 } });
   });
 });

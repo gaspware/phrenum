@@ -5,8 +5,9 @@
 import { and, eq, inArray } from "drizzle-orm";
 
 import type { Db } from "@/db";
-import { projects, queuedMessages, scheduleRuns, testLinks, users, workspaces } from "@/db/schema";
+import { goals, projects, queuedMessages, scheduleRuns, testLinks, users, workspaces } from "@/db/schema";
 import { recordAudit } from "@/lib/audit";
+import { msg } from "@/lib/i18n";
 import { notifyIdle, stopRunsOf } from "@/lib/runs/engine";
 import { Sandboxes } from "@/sandbox";
 
@@ -23,6 +24,9 @@ export async function emergencyStop(db: Db, user: Person, sandbox: Pick<Sandboxe
   let checkouts: string[] = [];
   if (ids.length) {
     links = (await db.delete(testLinks).where(inArray(testLinks.projectId, ids)).returning({ id: testLinks.id })).length;
+    // A goal waits for the person, also after Resume.
+    await db.update(goals).set({ status: "paused", reason: msg("Everything was stopped.") })
+      .where(and(inArray(goals.projectId, ids), eq(goals.status, "active")));
     await db.update(queuedMessages).set({ held: true }).where(inArray(queuedMessages.projectId, ids));
     await db.update(scheduleRuns).set({ status: "stopped", finishedAt: new Date() })
       .where(and(inArray(scheduleRuns.projectId, ids), eq(scheduleRuns.status, "pending")));

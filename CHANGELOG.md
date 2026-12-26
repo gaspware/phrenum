@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Goals** (project tab): set a goal, a budget and a deadline; agents work through it in steps, report after each, and stop to ask when stuck.
+- **Team** (project tab): see which agents are working, on what and at what cost, and redirect or stop any of them.
 - **Edit on the page** (Preview, Click to change): change an element’s text, colours and spacing and save them to the files, without a model.
 - **Record a bug** (chat): show the bug on your screen and say what is wrong; `/debug` gets timed pictures and your words.
 

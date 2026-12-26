@@ -294,7 +294,7 @@ export async function runAgent(context: RunContext, slot: Slot, messages: ModelM
     let response;
     try {
       response = await callAgent(db, {
-        projectId, userId, runId, slot, target, pinned: Boolean(context.model),
+        projectId, userId, runId, slot, target, threadId: context.thread?.id, pinned: Boolean(context.model),
         fallback: cheap && { provider: agent.provider, model: agent.model, effort: agent.effort, fast: agent.fast },
         instructions,
         messages: trimResults(messages),
