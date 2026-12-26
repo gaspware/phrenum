@@ -271,6 +271,8 @@ export const projects = pgTable("projects", {
   domain: jsonb().$type<{ name: string; server: string }>(),
   /** The last run of the devcontainer.json setup commands. */
   devSetup: jsonb().$type<DevSetup>(),
+  /** The public feedback board's address. Null while the board is off. */
+  feedbackKey: text().unique(),
   /** The sandbox's Docker image. Null for Plenum's own. */
   sandboxImage: text(),
   /** A Docker daemon beside the sandbox. Only on the owner's own computer. */
@@ -1059,6 +1061,47 @@ export const reports = pgTable(
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique().on(t.projectId, t.fingerprint), index().on(t.projectId, t.lastSeenAt)],
+);
+
+/** Visitors of the user's apps, as daily counts only: nothing about a single visitor. See lib/insights. */
+export const visitCounts = pgTable(
+  "visit_counts",
+  {
+    projectId: uuid().notNull().references(() => projects.id, { onDelete: "cascade" }),
+    /** YYYY-MM-DD, UTC. */
+    day: text().notNull(),
+    kind: text().$type<"view" | "visit" | "page" | "source" | "device">().notNull(),
+    value: text().notNull(),
+    count: integer().notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.day, t.kind, t.value] })],
+);
+
+/** Ideas from the users of an app. Written by strangers. See lib/feedback. */
+export const feedbackIdeas = pgTable(
+  "feedback_ideas",
+  {
+    id: id(),
+    projectId: uuid().notNull().references(() => projects.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    details: text().notNull().default(""),
+    /** "new" waits for the owner and "hidden" is turned away: neither is shown on the board. */
+    status: text().$type<"new" | "open" | "planned" | "done" | "hidden">().notNull().default("new"),
+    votes: integer().notNull().default(0),
+    conversationId: uuid().references(() => conversations.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.projectId, t.createdAt)],
+);
+
+export const feedbackVotes = pgTable(
+  "feedback_votes",
+  {
+    ideaId: uuid().notNull().references(() => feedbackIdeas.id, { onDelete: "cascade" }),
+    /** A keyed hash of the voter's address. */
+    voter: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.ideaId, t.voter] })],
 );
 
 /** Instructions and variables that apply to all of a user's projects. See lib/account-rules. */

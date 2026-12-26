@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Launch kit** (Ship, Launch): checks the live page for search and sharing previews, icons, robots, sitemap and a privacy page, and hands what is missing to an agent.
+- **Visitors**: cookie-free daily counts from your apps (add `data-visits` to the report script), with suggestions.
+- **Ideas**: a public board where your apps’ users suggest and vote, moderated by you; an idea can become a task.
 - **Automations** (project settings): when the app reports an error or bug, CI fails, the live app goes down or a new issue arrives, Plenum plans a fix or queues your task, up to a daily limit.
 - **Issue trackers** (project settings): open issues from Linear, Jira Cloud and Trello on the task board; queue the ones you want, with an optional comment back when done.
 - **Goals** (project tab): set a goal, a budget and a deadline; agents work through it in steps, report after each, and stop to ask when stuck.

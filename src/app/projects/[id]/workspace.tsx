@@ -517,7 +517,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
               {owner && !vibe && <GitHubTab key={scope} projectId={projectId} scope={scope} active={shown === "github"} ready={ready} vibe={vibe} />}
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "ship" && "hidden")}>
-              {owner && shipped && <Ship key={scope} projectId={projectId} scope={scope} active={shown === "ship"} ready={ready} vibe={vibe} coolify={coolify} tasks={tasks} />}
+              {owner && shipped && <Ship key={scope} projectId={projectId} scope={scope} active={shown === "ship"} ready={ready} vibe={vibe} chat={!terminalProject} coolify={coolify} tasks={tasks} />}
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "ci" && "hidden")}>
               <CiPanel projectId={projectId} failures={ci.failures} />

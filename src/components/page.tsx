@@ -56,6 +56,11 @@ export function Tabs({ label, current, links, sticky }: {
   );
 }
 
+/** What comes back from a project's live app. */
+export const appTabs = (tr: Translate, projectId: string) => [
+  [`/projects/${projectId}/reports`, tr("Reports")], [`/projects/${projectId}/visitors`, tr("Visitors")], [`/projects/${projectId}/ideas`, tr("Ideas")],
+] as const;
+
 /** The pages beside the project list. */
 export const homeTabs = (tr: Translate, waiting = 0) => [
   ["/", tr("Projects")], ["/inbox", waiting ? tr("Inbox ({waiting})", { waiting }) : tr("Inbox")], ["/board", tr("Task board")], ["/chat", tr("Quick chat")], ["/apps", tr("Apps")],

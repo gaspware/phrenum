@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { msg } from "@/lib/i18n";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -9,12 +9,13 @@ import { AppHeader } from "@/components/app-header";
 import { Alert, Card, field, homeTabs, Page, Tabs } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
-import { projects } from "@/db/schema";
+import { feedbackIdeas, projects } from "@/db/schema";
 import { BAD_ADDRESS, listApps } from "@/lib/apps";
 import { latestRelease } from "@/lib/apps/release";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { listPins } from "@/lib/home";
 import { listInbox } from "@/lib/inbox";
+import { readInsights } from "@/lib/insights";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = async () => ({ title: (await getT())(msg("Apps")) });
@@ -34,6 +35,10 @@ export default async function Apps({ searchParams }: PageProps<"/apps">) {
   ]);
   const pins = await listPins(db, user.id);
   const releases = await Promise.all(apps.map((app) => latestRelease(db, user.id, app.project)));
+  const feedback = await Promise.all(apps.map(async (app) => ({
+    visits: (await readInsights(db, app.projectId)).visits,
+    waiting: await db.$count(feedbackIdeas, and(eq(feedbackIdeas.projectId, app.projectId), eq(feedbackIdeas.status, "new"))),
+  })));
   return (
     <>
       <AppHeader current="/" login={user.login} />
@@ -52,6 +57,10 @@ export default async function Apps({ searchParams }: PageProps<"/apps">) {
             <a className="block underline wrap-anywhere" href={app.url} target="_blank" rel="noopener noreferrer">{app.url}</a>
             <p>
               <T k="Uptime, 7 days: {a0} · <0>Errors, 7 days: {errors}</0> · Latest release: {a2}" v={{ a0: app.uptime === null ? tr("no checks yet") : `${app.uptime.toFixed(app.uptime === 100 ? 0 : 1)}%`, errors: app.errors, a2: releases[i] ?? tr("none found") }} c={[<Link key="0" className="underline" href={`/projects/${app.projectId}/reports`} />]} />
+            </p>
+            <p className="flex flex-wrap gap-x-4">
+              <Link className="underline" href={`/projects/${app.projectId}/visitors`}><T k="Visits, 30 days: {visits}" v={{ visits: feedback[i].visits }} /></Link>
+              <Link className="underline" href={`/projects/${app.projectId}/ideas`}><T k="New ideas: {waiting}" v={{ waiting: feedback[i].waiting }} /></Link>
             </p>
             {app.lastCheckedAt && <p className="text-muted-foreground"><T k="{lastStatus}, {a1} UTC" v={{ lastStatus: app.lastStatus, a1: when.format(app.lastCheckedAt) }} /></p>}
             <form method="post" action="/api/home" className="mr-2 inline-block">

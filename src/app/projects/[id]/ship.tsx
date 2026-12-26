@@ -1,6 +1,6 @@
 "use client";
 
-/** Everything it takes to get work out: commit and pull request, release, deploy and domain. */
+/** Everything it takes to get work out: commit and pull request, release, deploy, domain and launch. */
 import { useState, type ComponentProps } from "react";
 
 import { msg } from "@/lib/i18n";
@@ -8,16 +8,17 @@ import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 import { Domain } from "./domain";
+import { Launch } from "./launch";
 import { Publish } from "./publish";
 import { Releases } from "./releases";
 import { Deploy } from "./settings/deploy";
 import { SftpDeploy } from "./settings/sftp";
 
-const STEPS = [msg("Pull request"), msg("Release"), msg("Deploy"), msg("Domain")] as const;
+const STEPS = [msg("Pull request"), msg("Release"), msg("Deploy"), msg("Domain"), msg("Launch")] as const;
 
-type Props = ComponentProps<typeof Publish> & { coolify: boolean; tasks: ComponentProps<typeof SftpDeploy>["tasks"] };
+type Props = ComponentProps<typeof Publish> & { coolify: boolean; chat: boolean; tasks: ComponentProps<typeof SftpDeploy>["tasks"] };
 
-export function Ship({ coolify, tasks, ...props }: Props) {
+export function Ship({ coolify, chat, tasks, ...props }: Props) {
   const tr = useT();
   const [step, setStep] = useState<(typeof STEPS)[number]>(STEPS[0]);
   const { projectId, scope, active } = props;
@@ -47,6 +48,7 @@ export function Ship({ coolify, tasks, ...props }: Props) {
             </>
           )}
           {step === "Domain" && <Domain projectId={projectId} />}
+          {step === "Launch" && <Launch projectId={projectId} chat={chat} />}
         </div>
       )}
     </div>
