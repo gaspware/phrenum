@@ -19,6 +19,7 @@ import { SHORTCUTS, useShortcut } from "@/lib/ui/shortcuts";
 import { scoped } from "@/lib/ui/scope";
 import { readStored, useStored, writeStored } from "@/lib/ui/stored";
 import { rememberVibe } from "@/lib/ui/vibe";
+import { VIEWS, viewFits, type ViewId } from "@/lib/ui/views";
 import { cn } from "@/lib/utils";
 
 import { Changes } from "./changes";
@@ -53,9 +54,7 @@ import { TerminalPanel, type TerminalHandle } from "./terminal";
 
 /** What a narrow screen shows, one at a time. */
 const MOBILE = [msg("files"), msg("editor"), msg("preview"), msg("terminal"), msg("chat")] as const;
-/** The tabs of the editor area. */
-const VIEWS = [msg("editor"), msg("preview"), msg("plan"), msg("changes"), msg("database"), msg("outputs"), msg("guide"), msg("assets"), msg("github"), msg("ci")] as const;
-/** The same, in vibe mode. */
+/** Vibe mode's panels and tabs. */
 const VIBE_MOBILE = [msg("chat"), msg("preview"), msg("publish")] as const;
 const VIBE_VIEWS = [msg("preview"), msg("github"), msg("plan")] as const;
 const MAX_RECENT = 10;
@@ -85,9 +84,11 @@ type Props = {
   stopped?: { mine: boolean };
   /** How many things in the inbox wait for this person. */
   waiting: number;
+  /** How many services the project runs beside its sandbox. */
+  services: number;
 };
 
-export function Workspace({ forge, projectId, repository, branch, initialTasks, linked, linkedFile, hasModels, models, initialVibe, terminalAgents, networkAsk, claudeChat, terminalProject, owner, serverOwner, stopped, waiting }: Props) {
+export function Workspace({ forge, projectId, repository, branch, initialTasks, linked, linkedFile, hasModels, models, initialVibe, terminalAgents, networkAsk, claudeChat, terminalProject, owner, serverOwner, stopped, waiting, services }: Props) {
   const tr = useT();
   const router = useRouter();
   const { tasks, reload, add } = useTasks(projectId, initialTasks);
@@ -102,19 +103,13 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   /** A new task has no checkout until its first message. */
   const ready = shared || Boolean(conversationId);
   const [mobile, setMobile] = useState<(typeof MOBILE)[number]>(terminalProject ? "terminal" : "chat");
-  const [view, setView] = useState<(typeof VIEWS)[number]>("editor");
+  const [view, setView] = useState<ViewId>("editor");
   const [vibe, setVibe] = useState(initialVibe);
   /** The header's buttons, which narrow screens fold into a menu. */
   const [menu, setMenu] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [planTarget, setPlanTarget] = useState<HTMLElement | null>(null);
   const [hasPlan, setHasPlan] = useState(false);
-  const views = (vibe ? VIBE_VIEWS.filter((name) => name !== "plan" || hasPlan) : [...VIEWS])
-    .filter((name) => !terminalProject || name !== "plan")
-    .filter((name) => owner || name !== "github");
-  /** A view that vibe mode hides gives way to the preview. */
-  const shown = (views as readonly string[]).includes(view) ? view : "preview";
-  const phoneTab = mobile === "chat" ? "chat" : shown === "github" ? "publish" : "preview";
   const terminalInput = useRef<TerminalHandle>(null);
   /** The chat column shows Claude Code instead of Plenum's own agents. */
   const [claude, setClaude] = useState(false);
@@ -125,6 +120,17 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   const fileActions = useFileActions({ projectId, scope, tabs, onOpen: (next) => open(next) });
   const ci = useCi(projectId);
   const githubAlert = useGitHubAlert(projectId, scope);
+  const offered = (vibe ? VIBE_VIEWS.filter((name) => name !== "plan" || hasPlan) : VIEWS.map((v) => v.id))
+    .filter((name) => !terminalProject || name !== "plan")
+    .filter((name) => owner || name !== "github");
+  /** A view that vibe mode hides gives way to the preview. */
+  const shown: ViewId = (offered as readonly ViewId[]).includes(view) ? view : "preview";
+  /** Tabs that suit the project, and the open one. The rest wait under More. */
+  const traits = listing && { paths: listing.paths, services };
+  const views = offered.filter((name) => vibe || name === shown || viewFits(name, traits) || (name === "ci" && ci.failures.length > 0));
+  const unused = offered.filter((name) => !views.includes(name));
+  const phoneTab = mobile === "chat" ? "chat" : shown === "github" ? "publish" : "preview";
+  const viewName = (name: ViewId) => name === "github" ? (vibe ? tr("Publish") : forge) : tr(VIEWS.find((v) => v.id === name)!.label);
 
   const recentKey = `plenum:recent:${projectId}`;
   const recent = useStored<string[]>(recentKey, []);
@@ -363,15 +369,14 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
         )}
         <div className={cn(panel(mobile === "editor" || mobile === "preview" || (mobile === "terminal" && !terminalProject)), "flex-1")}>
           <section aria-label={vibe ? tr("App") : tr("Editor")} className={cn(panel(mobile === "editor" || mobile === "preview"), "@container flex-1")}>
+            <div className={cn("items-center border-b", vibe || mobile === "preview" ? "hidden" : "flex", vibe && "lg:flex")}>
             <div
               role="tablist" aria-label={vibe ? tr("App views") : tr("Editor views")} // On a phone, vibe mode's panel buttons already say the same.
-              className={cn("gap-1 overflow-x-auto border-b px-2", vibe || mobile === "preview" ? "hidden" : "flex",
-                // Beside the other panels: one row where all fit, otherwise two rows of five, never one tab alone.
-                vibe ? "lg:flex" : "lg:grid lg:grid-cols-[repeat(4,auto)] lg:justify-start lg:@min-[28rem]:grid-cols-[repeat(5,auto)] lg:@min-[52rem]:flex")}
+              className="flex min-w-0 flex-1 gap-1 overflow-x-auto px-2 lg:flex-wrap"
               onKeyDown={(e) => {
                 const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
                 if (!step) return;
-                const next = ((views as readonly string[]).indexOf(shown) + step + views.length) % views.length;
+                const next = (views.indexOf(shown) + step + views.length) % views.length;
                 setView(views[next]);
                 (e.currentTarget.children[next] as HTMLElement).focus();
               }}
@@ -384,9 +389,19 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
                     name === "preview" && "max-lg:hidden",
                   )}
                 >
-                  {name === "github" ? (vibe ? <T k={"Publish"} /> : forge) : name === "ci" ? <T k={"CI"} /> : name === "editor" ? tr("Editor") : tr(name)}{name === "plan" && hasPlan && " •"}{name === "github" && githubAlert && <span className="text-destructive" title={githubAlert}> •</span>}
+                  {viewName(name)}{name === "plan" && hasPlan && " •"}{name === "github" && githubAlert && <span className="text-destructive" title={githubAlert}> •</span>}
                 </button>
               ))}
+            </div>
+              {!vibe && unused.length > 0 && (
+                <select
+                  aria-label={tr("More tabs")} value="" onChange={(e) => setView(e.target.value as ViewId)}
+                  className="text-muted-foreground bg-background mr-2 shrink-0 rounded-md border p-1 text-sm"
+                >
+                  <option value="" disabled>{tr("More")}</option>
+                  {unused.map((name) => <option key={name} value={name}>{viewName(name)}</option>)}
+                </select>
+              )}
             </div>
             <div className={cn("min-h-0 flex-1 flex-col gap-2 p-2", shown === "editor" ? "flex" : "hidden")}>
               <div className="flex gap-2">
