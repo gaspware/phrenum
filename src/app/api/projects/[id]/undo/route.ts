@@ -6,12 +6,14 @@ import { emit } from "@/lib/runs/events";
 import { appendHistory } from "@/lib/runs/history";
 import { ownCheckout } from "@/lib/runs/own-project";
 import { Sandboxes } from "@/sandbox";
+import { SandboxLimitError } from "@/sandbox/limit";
 import { msg } from "@/lib/i18n";
 
 type Context = RouteContext<"/api/projects/[id]/undo">;
 
 const refused = (error: unknown) => {
   if (error instanceof ChangesError) return new Response(error.message, { status: 409 });
+  if (error instanceof SandboxLimitError) return new Response(error.message, { status: 503 });
   throw error;
 };
 

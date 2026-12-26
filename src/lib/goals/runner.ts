@@ -89,6 +89,8 @@ async function outcome({ db }: ScheduleDeps, conversationId: string, after: numb
   return {
     answer: events.findLast((e) => e.type === "text" && !e.threadId)?.text ?? "",
     failure: events.findLast((e) => e.type === "notice" && e.failed)?.text,
+    // Also why a run paused itself, such as when an agent is stuck.
+    notice: events.findLast((e) => e.type === "notice" && !e.threadId)?.text,
     changed: events.some((e) => e.type === "changes"),
   };
 }
@@ -148,7 +150,7 @@ async function close(deps: ScheduleDeps, goalId: string, stepId: string, runId: 
   // Gone with its project.
   if (!goal || !run) return;
   try {
-    const { answer, failure, changed } = await outcome(deps, conversationId, before);
+    const { answer, failure, notice, changed } = await outcome(deps, conversationId, before);
     const [earlier] = await db.select().from(goalSteps).where(eq(goalSteps.goalId, goalId))
       .orderBy(desc(goalSteps.createdAt)).offset(1).limit(1);
     await db.update(goalSteps).set({ report: (answer || failure || "").slice(-4_000), finishedAt: new Date() })
@@ -158,7 +160,7 @@ async function close(deps: ScheduleDeps, goalId: string, stepId: string, runId: 
       // A step can be refused before the last token is spent.
       const over = (await remaining(deps, goal, new Date())).over
         ?? (/the task (token|cost) budget/.test(failure ?? "") ? msg("The token or cost budget is used.") : null);
-      return await settle(deps, goal, over ? "ended" : "paused", over ?? failure ?? msg("Its step was stopped."));
+      return await settle(deps, goal, over ? "ended" : "paused", over ?? failure ?? notice ?? msg("Its step was stopped."));
     }
     if (verdict.state === "done") return await settle(deps, goal, "done", null);
     if (verdict.state === "blocked") return await settle(deps, goal, "paused", verdict.question || msg("Open the task to see what it needs."));

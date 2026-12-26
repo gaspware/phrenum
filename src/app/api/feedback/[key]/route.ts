@@ -5,6 +5,7 @@ import { clientAddress, mayTry } from "@/lib/auth/rate-limit";
 import { appUrl } from "@/lib/config";
 import { addIdea, FeedbackError, findBoard, vote } from "@/lib/feedback";
 import { msg } from "@/lib/i18n";
+import { readLimited } from "@/lib/request-body";
 
 const MAX_BODY = 10_000;
 
@@ -16,9 +17,11 @@ export async function POST(request: Request, { params }: RouteContext<"/api/feed
   if (!board) return new Response("Not found", { status: 404 });
   const back = (query = "") => NextResponse.redirect(appUrl(`/feedback/${key}${query}`), 303);
   const refuse = (message: string) => back(`?problem=${encodeURIComponent(message)}`);
-  if (!(Number(request.headers.get("content-length")) <= MAX_BODY)) return new Response("Too large", { status: 413 });
+  const body = await readLimited(request, MAX_BODY);
+  if (body === null) return new Response("Too large", { status: 413 });
   const address = clientAddress(request.headers) ?? "";
-  const form = await request.formData();
+  // The board's own forms send this encoding.
+  const form = new URLSearchParams(body);
   const idea = String(form.get("vote") ?? "");
   if (idea) {
     if (!mayTry(`vote-from:${address}`, 60)) return refuse(msg("Too many tries. Wait a while."));
