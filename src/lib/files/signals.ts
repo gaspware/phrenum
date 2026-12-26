@@ -6,3 +6,5 @@ export const ASK_AI = "plenum:ask-ai";
 export const OPEN_CONVERSATION = "plenum:open-conversation";
 /** Text to add to the message box, unsent. */
 export const PREFILL = "plenum:prefill";
+/** `detail` is a description of an app, to start in the design tab. */
+export const START_IDEA = "plenum:start-idea";

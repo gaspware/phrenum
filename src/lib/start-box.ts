@@ -41,3 +41,11 @@ export function guessMode(message: string): Mode {
   if (QUESTION.test(text) || (text.endsWith("?") && text === lower)) return "ask";
   return "implement";
 }
+
+const NEW_APP = new RegExp(
+  "^(?:make|build|create|design|i want|i need|i(?:'|’)d like|lag|bygg|jeg vil ha|jeg trenger)(?![\\p{L}\\p{N}_])" +
+  "(?: me| meg)? (?:a|an|en|et) (?:[\\p{L}\\p{N}-]+ ){0,3}" +
+  "(?:app|website|web ?site|web ?app|game|dashboard|web ?shop|online store|nettside|nettsted|spill|nettbutikk)(?![\\p{L}\\p{N}_-])", "u",
+);
+/** Whether a message asks for a whole new app, which the design tab can plan with questions and mockups. */
+export const describesApp = (message: string) => NEW_APP.test(message.trim().toLowerCase().replace(POLITE, ""));

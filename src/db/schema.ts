@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { bigint, bigserial, boolean, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
+import type { Studio } from "@/lib/studio/rules";
 import type { Manifest } from "@/lib/plugins/rules";
 import type { DoneRules } from "@/lib/done/rules";
 import type { Registry } from "@/lib/packages/rules";
@@ -245,6 +246,8 @@ export const projects = pgTable("projects", {
   previewCommand: text(),
   previewPort: integer(),
   instructions: jsonb().$type<InstructionSettings>().notNull().default({}),
+  /** The design tab's saved look and its latest work. */
+  studio: jsonb().$type<Studio>().notNull().default({}),
   /** Tried in this order when an agent's model fails. */
   backupModels: jsonb().$type<{ provider: Provider; model: string }[]>().notNull().default([]),
   /** Lets simple delegated tasks run on the first usable of `cheapModels`. */
