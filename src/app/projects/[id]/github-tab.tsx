@@ -40,13 +40,11 @@ export function useGitHubAlert(projectId: string, scope: string) {
   return alert;
 }
 
-/** Vibe mode shows only publishing. */
 export function GitHubTab(props: ComponentProps<typeof Publish>) {
   const tr = useT();
   const forge = useForgeName();
   const [section, setSection] = useState<(typeof SECTIONS)[number]>("This task");
-  const { projectId, scope, active, vibe } = props;
-  if (vibe) return <Publish {...props} />;
+  const { projectId, scope, active } = props;
   return (
     <div className="space-y-3">
       <nav aria-label={tr("{forge} sections", { forge: forge })} className="flex gap-1 overflow-x-auto">

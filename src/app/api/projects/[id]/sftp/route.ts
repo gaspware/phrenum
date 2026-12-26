@@ -1,6 +1,6 @@
 import { BlockedAddressError } from "@/lib/agents/guarded-fetch";
 import { recordAudit } from "@/lib/audit";
-import { getTarget, preview, publicTarget, readHostKey, removeTarget, saveTarget, trustHost, upload, digest, type Target } from "@/lib/deploy/sftp";
+import { getTarget, preview, publicTarget, readHostKey, removeTarget, saveTarget, setTested, trustHost, upload, contentDigest, digest, type Target } from "@/lib/deploy/sftp";
 import { readFolder, UploadError } from "@/lib/deploy/sftp-files";
 import { ownCheckout, ownProject } from "@/lib/runs/own-project";
 import { Sandboxes } from "@/sandbox";
@@ -32,8 +32,10 @@ function parseTarget(body: Record<string, unknown>) {
   // Not trimmed: a password may begin or end with a space.
   const secret = typeof body.secret === "string" && body.secret.length <= 20_000 ? body.secret : "";
   const passphrase = typeof body.passphrase === "string" ? body.passphrase.slice(0, 500) : "";
+  const testDir = text(body.testDir, 500);
+  if (testDir.split("/").includes("..") || testDir.replace(/\/+$/, "") === remoteDir.replace(/\/+$/, "")) return null;
   return {
-    host, port, username, remoteDir, auth, secret, passphrase,
+    host, port, username, remoteDir, testDir, auth, secret, passphrase,
     folder: workspacePath(text(body.folder, 500)), exclude: text(body.exclude, 5_000),
   };
 }
@@ -59,7 +61,7 @@ export async function POST(request: Request, { params }: Context) {
   try {
     if (action === "save") {
       const input = parseTarget(body);
-      if (!input) return invalid("Check the server, port, user and remote folder.");
+      if (!input) return invalid(msg("Check the server, port, user and remote folders."));
       await saveTarget(db, project.id, input);
       return Response.json({});
     }
@@ -77,14 +79,24 @@ export async function POST(request: Request, { params }: Context) {
       return Response.json({});
     }
     if (action !== "preview" && action !== "deploy") return invalid();
+    const test = body.env === "test";
+    if (test && !target.testDir) return invalid(msg("Add a test folder first."));
+    const to = test ? { ...target, remoteDir: target.testDir } : target;
     return await withWriteLock(`sftp:${project.id}`, async () => {
       const found = await files(id, request, target);
-      if (action === "preview") return Response.json({ ...(await preview(target, found.files)), branch: found.branch });
-      if (body.confirmed !== true || body.digest !== digest(target, found.files)) {
+      if (action === "preview") {
+        // Null when there is nothing to compare with.
+        const tested = !test && target.testDir ? target.testedDigest === contentDigest(found.files) : null;
+        return Response.json({ ...(await preview(to, found.files)), branch: found.branch, tested });
+      }
+      if (body.confirmed !== true || body.digest !== digest(to, found.files)) {
         return new Response(msg("The files or settings changed. Look at the list again."), { status: 409 });
       }
-      const count = await upload(target, found.files);
-      await recordAudit(db, project, "deploy", `SFTP ${target.host}:${target.remoteDir}, ${count} files from ${found.branch}`, own.user.login);
+      // A half-finished upload leaves the test folder unknown.
+      if (test) await setTested(db, project.id, null);
+      const count = await upload(to, found.files);
+      if (test) await setTested(db, project.id, contentDigest(found.files));
+      await recordAudit(db, project, "deploy", `SFTP ${to.host}:${to.remoteDir}, ${count} files from ${found.branch}`, own.user.login);
       return Response.json({ count });
     });
   } catch (error) {

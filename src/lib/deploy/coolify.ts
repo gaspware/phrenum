@@ -37,7 +37,8 @@ export const removeConnection = (db: Db, userId: string) =>
   db.delete(coolifyConnections).where(eq(coolifyConnections.userId, userId));
 
 export type App = { uuid: string; name: string; status: string; url: string | null; repository: string; branch: string };
-export type Deployment = { id: string; status: string; commit: string; at: string };
+/** `commit` is short, for showing; `sha` is as Coolify has it. */
+export type Deployment = { id: string; status: string; commit: string; sha: string; at: string };
 
 type Json = Record<string, unknown>;
 const string = (value: unknown) => (typeof value === "string" ? value : "");
@@ -57,9 +58,12 @@ export function logText(logs: unknown) {
 }
 
 export function coolify({ url, token }: Connection, send: typeof fetch = guardedFetch) {
-  async function call<T = Json>(path: string, method = "GET"): Promise<T> {
+  async function call<T = Json>(path: string, method = "GET", content?: object): Promise<T> {
     const response = await send(`${url.replace(/\/+$/, "")}/api/v1${path}`, {
-      method, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      method, headers: {
+        Authorization: `Bearer ${token}`, Accept: "application/json", ...(content && { "Content-Type": "application/json" }),
+      },
+      ...(content && { body: JSON.stringify(content) }),
       signal: AbortSignal.timeout(20_000),
     }).catch((error: Error) => {
       throw new CoolifyError(error.name === "BlockedAddressError" ? error.message : msg("Could not reach Coolify."));
@@ -79,7 +83,7 @@ export function coolify({ url, token }: Connection, send: typeof fetch = guarded
     repository: string(a.git_repository), branch: string(a.git_branch),
   });
   const deployment = (d: Json): Deployment => ({
-    id: string(d.deployment_uuid), status: string(d.status), commit: string(d.commit).slice(0, 12), at: string(d.created_at),
+    id: string(d.deployment_uuid), status: string(d.status), commit: string(d.commit).slice(0, 12), sha: string(d.commit), at: string(d.created_at),
   });
   return {
     apps: async () => (await call<Json[]>("/applications")).map(app),
@@ -91,6 +95,15 @@ export function coolify({ url, token }: Connection, send: typeof fetch = guarded
     async deployments(uuid: string) {
       const body = await call<{ deployments?: Json[] }>(`/deployments/applications/${uuid}?take=5`);
       return (body.deployments ?? []).map(deployment);
+    },
+    /** Puts an earlier deployed commit back. Coolify accepts only ones it has deployed before. */
+    async rollback(uuid: string, commit: string) {
+      const body = await call<{ deployment_uuid?: unknown }>(`/applications/${uuid}/rollback`, "POST", { commit })
+        .catch((error: Error) => {
+          if (!/ 404\.$/.test(error.message)) throw error;
+          throw new CoolifyError(msg("This Coolify cannot roll back through its API. Update Coolify, or roll back there."));
+        });
+      return string(body.deployment_uuid);
     },
     async deploymentLog(id: string) {
       return logText((await call(`/deployments/${encodeURIComponent(id)}`)).logs);

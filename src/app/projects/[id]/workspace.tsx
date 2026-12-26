@@ -1,7 +1,7 @@
 "use client";
 
 import { msg } from "@/lib/i18n";
-import { Brain, Bug, CalendarClock, FileCode, Inbox, type LucideIcon, Menu, Network, Search, Settings } from "lucide-react";
+import { Brain, Bug, CalendarClock, FileCode, Inbox, Menu, Network, Rocket, Search, Settings, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -37,6 +37,7 @@ import { Sidebar } from "./sidebar";
 import { Preview } from "./preview";
 import { ForgeName } from "./forge";
 import { GitHubTab, useGitHubAlert } from "./github-tab";
+import { Ship } from "./ship";
 import { QuickOpen } from "./quick-open";
 import { ResizeHandle } from "./resize-handle";
 import { ShortcutsHelp } from "./shortcuts-help";
@@ -56,8 +57,8 @@ import { TerminalPanel, type TerminalHandle } from "./terminal";
 /** What a narrow screen shows, one at a time. */
 const MOBILE = [msg("files"), msg("editor"), msg("preview"), msg("terminal"), msg("chat")] as const;
 /** Vibe mode's panels and tabs. */
-const VIBE_MOBILE = [msg("chat"), msg("preview"), msg("publish")] as const;
-const VIBE_VIEWS = [msg("preview"), msg("github"), msg("plan")] as const;
+const VIBE_MOBILE = [msg("chat"), msg("preview"), msg("ship")] as const;
+const VIBE_VIEWS = [msg("preview"), msg("ship"), msg("plan")] as const;
 const MAX_RECENT = 10;
 
 type Props = {
@@ -87,9 +88,11 @@ type Props = {
   waiting: number;
   /** How many services the project runs beside its sandbox. */
   services: number;
+  /** Whether this person has connected Coolify. */
+  coolify: boolean;
 };
 
-export function Workspace({ forge, projectId, repository, branch, initialTasks, linked, linkedFile, hasModels, models, initialVibe, terminalAgents, networkAsk, claudeChat, terminalProject, owner, serverOwner, stopped, waiting, services }: Props) {
+export function Workspace({ forge, projectId, repository, branch, initialTasks, linked, linkedFile, hasModels, models, initialVibe, terminalAgents, networkAsk, claudeChat, terminalProject, owner, serverOwner, stopped, waiting, services, coolify }: Props) {
   const tr = useT();
   const router = useRouter();
   const { tasks, reload, add } = useTasks(projectId, initialTasks);
@@ -123,15 +126,18 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   const githubAlert = useGitHubAlert(projectId, scope);
   const offered = (vibe ? VIBE_VIEWS.filter((name) => name !== "plan" || hasPlan) : VIEWS.map((v) => v.id))
     .filter((name) => !terminalProject || name !== "plan")
-    .filter((name) => owner || name !== "github");
+    .filter((name) => owner || (name !== "github" && name !== "ship"));
   /** A view that vibe mode hides gives way to the preview. */
   const shown: ViewId = (offered as readonly ViewId[]).includes(view) ? view : "preview";
   /** Tabs that suit the project, and the open one. The rest wait under More. */
   const traits = listing && { paths: listing.paths, services };
-  const views = offered.filter((name) => vibe || name === shown || viewFits(name, traits) || (name === "ci" && ci.failures.length > 0));
-  const unused = offered.filter((name) => !views.includes(name));
-  const phoneTab = mobile === "chat" ? "chat" : shown === "github" ? "publish" : "preview";
-  const viewName = (name: ViewId) => name === "github" ? (vibe ? tr("Publish") : forge) : tr(VIEWS.find((v) => v.id === name)!.label);
+  const views = offered.filter((name) => (name as ViewId) !== "ship" && (vibe || name === shown || viewFits(name, traits) || (name === "ci" && ci.failures.length > 0)));
+  const unused = offered.filter((name) => name !== "ship" && !views.includes(name));
+  // Mounted the first time it is opened, and kept.
+  const [shipped, setShipped] = useState(false);
+  if (shown === "ship" && !shipped) setShipped(true);
+  const phoneTab = mobile === "chat" ? "chat" : shown === "ship" ? "ship" : "preview";
+  const viewName = (name: ViewId) => name === "github" ? forge : tr(VIEWS.find((v) => v.id === name)!.label);
 
   const recentKey = `plenum:recent:${projectId}`;
   const recent = useStored<string[]>(recentKey, []);
@@ -286,6 +292,11 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
           </span>
         )}
         <span className="ml-auto" />
+        {owner && (
+          <Button type="button" size="sm" aria-pressed={shown === "ship"} onClick={() => { setView("ship"); setMobile("editor"); }}>
+            <Rocket aria-hidden /><T k="Ship" />
+          </Button>
+        )}
         {!terminalProject && <Button
           type="button" size="sm" variant={vibe ? "default" : "outline"} aria-pressed={vibe} onClick={toggleVibe}
           title={vibe ? tr("Show files, editor, terminal and diffs again") : tr("Just chat, preview and publish")}
@@ -330,12 +341,12 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
         onRenamed={() => void reload()}
       />}
       <nav aria-label={tr("Panels")} className="bg-card flex border-b lg:hidden">
-        {(vibe ? VIBE_MOBILE : MOBILE).filter((name) => (owner || name !== "publish") && (!terminalProject || name !== "chat")).map((name) => (
+        {(vibe ? VIBE_MOBILE : MOBILE).filter((name) => (owner || name !== "ship") && (!terminalProject || name !== "chat")).map((name) => (
           <button
             key={name} type="button" aria-current={(vibe ? phoneTab : mobile) === name || undefined} onClick={() => {
-              setMobile(name === "publish" ? "editor" : name);
+              setMobile(name === "ship" ? "editor" : name);
               // The preview and publishing are tabs of the editor area, with buttons of their own on narrow screens.
-              if (name === "publish") setView("github");
+              if (name === "ship") setView("ship");
               else if (name === "preview") setView("preview");
               else if (name === "editor" && view === "preview") setView("editor");
             }}
@@ -461,7 +472,10 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "github" && "hidden")}>
               {/* Also without a checkout: tasks start from issues here. */}
-              {owner && <GitHubTab key={scope} projectId={projectId} scope={scope} active={shown === "github"} ready={ready} vibe={vibe} />}
+              {owner && !vibe && <GitHubTab key={scope} projectId={projectId} scope={scope} active={shown === "github"} ready={ready} vibe={vibe} />}
+            </div>
+            <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "ship" && "hidden")}>
+              {owner && shipped && <Ship key={scope} projectId={projectId} scope={scope} active={shown === "ship"} ready={ready} vibe={vibe} coolify={coolify} tasks={tasks} />}
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "ci" && "hidden")}>
               <CiPanel projectId={projectId} failures={ci.failures} />
