@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { countModels, discoverModels } from "@/lib/agents/discovery";
 import { FORGE_NAMES, type ForgeId } from "@/lib/forges/config";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { getConnection } from "@/lib/deploy/coolify";
 import { listTasks } from "@/lib/tasks";
 import { listInbox } from "@/lib/inbox";
 import { stopsFor } from "@/lib/stop/state";
@@ -38,7 +39,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const vibe = (await cookies()).get(VIBE_COOKIE)?.value === "1";
   return (
     <Workspace
-      key={project.id} owner={project.role === "owner"} serverOwner={user.role === "owner"} waiting={inbox.length} services={project.services.length} stopped={stops.length > 0 ? { mine: stops.some((s) => s.id === user.id) } : undefined} projectId={project.id} forge={FORGE_NAMES[project.forge as ForgeId]} repository={project.repository} branch={project.workingBranch}
+      key={project.id} owner={project.role === "owner"} serverOwner={user.role === "owner"} waiting={inbox.length} services={project.services.length} coolify={project.role === "owner" && Boolean(await getConnection(db, user.id))} stopped={stops.length > 0 ? { mine: stops.some((s) => s.id === user.id) } : undefined} projectId={project.id} forge={FORGE_NAMES[project.forge as ForgeId]} repository={project.repository} branch={project.workingBranch}
       initialTasks={tasks} hasModels={hasModels} models={models} initialVibe={vibe && project.kind !== "terminal"} terminalProject={project.kind === "terminal"} terminalAgents={project.role === "owner" ? enabledAgents() : []} networkAsk={project.role === "owner" && project.networkAsk} claudeChat={project.role === "owner" && claudeConfig().chat} linked={typeof conversation === "string" ? conversation : undefined} linkedFile={typeof file === "string" ? file : undefined}
     />
   );
