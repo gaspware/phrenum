@@ -184,8 +184,14 @@ async function readSite(address: string, read: typeof webRead) {
     .flatMap(([tag]) => URL.parse(/href\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1] ?? "", page.url)?.href ?? [])
     .slice(0, MAX_STYLE_SHEETS);
   const css = await Promise.all(sheets.map((url) => open(url).then((r) => r.body.slice(0, 200_000), () => "")));
-  return `${styleFacts([page.body, ...css].join("\n"))}\n\nThe page's HTML, cut short:\n${page.body
-    .replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, "").replace(/\s+/g, " ").slice(0, 30_000)}`;
+  // Scripts and drawings only take up room. Repeated, so that none is left by taking out another.
+  let html = page.body;
+  let before: string;
+  do {
+    before = html;
+    html = html.replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, "");
+  } while (html !== before);
+  return `${styleFacts([page.body, ...css].join("\n"))}\n\nThe page's HTML, cut short:\n${html.replace(/\s+/g, " ").slice(0, 30_000)}`;
 }
 
 export async function makePage(

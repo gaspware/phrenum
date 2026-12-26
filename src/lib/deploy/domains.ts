@@ -38,15 +38,13 @@ async function addresses(host: string) {
 
 function certificate(address: string, domain: string) {
   return new Promise<Https>((resolve) => {
-    const socket = connect({ host: address, port: 443, servername: domain, rejectUnauthorized: false, timeout: 8_000 });
+    // A certificate that does not check out ends in "error", with the reason as its code.
+    const socket = connect({ host: address, port: 443, servername: domain, timeout: 8_000 });
     const done = (result: Https) => {
       socket.destroy();
       resolve(result);
     };
-    socket.on("secureConnect", () => {
-      const until = socket.getPeerCertificate().valid_to;
-      done(socket.authorized ? { ok: true, until } : { ok: false, problem: String(socket.authorizationError), until });
-    });
+    socket.on("secureConnect", () => done({ ok: true, until: socket.getPeerCertificate().valid_to }));
     socket.on("timeout", () => done({ ok: false, problem: "timeout" }));
     socket.on("error", (error: Error & { code?: string }) => done({ ok: false, problem: error.code ?? error.message }));
   });
