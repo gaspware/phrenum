@@ -16,6 +16,7 @@ import { msg } from "@/lib/i18n";
 import { imageReference, type Attachment, type Upload } from "@/lib/images";
 import { createPlan } from "@/lib/plans";
 import { MAX_PLAN_CHARS } from "@/lib/plans/rules";
+import { isStopped } from "@/lib/stop/state";
 import { webRead } from "@/lib/web";
 
 import {
@@ -52,6 +53,7 @@ async function ask(db: Db, project: Project, { slot, instructions, text, images 
     }
   }
   const content: ModelMessage["content"] = [{ type: "text", text }, ...attached.map(imageReference)];
+  if (await isStopped(db, project.userId)) throw new StudioError(msg("Everything is stopped. Resume first."));
   // The call counts against every limit, as a run of its own.
   const [run] = await db.insert(runs).values({ projectId: project.id }).returning();
   const response = await callAgent(db, {

@@ -6,6 +6,7 @@ import { projects, runs } from "@/db/schema";
 import { callAgent } from "@/lib/agents/call";
 import type { ModelClient } from "@/lib/agents/client";
 import { msg } from "@/lib/i18n";
+import { isStopped } from "@/lib/stop/state";
 
 import { placeholders } from "./rules";
 
@@ -19,6 +20,7 @@ export async function translateStrings(
   db: Db, projectId: string, from: string, to: string, strings: [string, string][], client?: ModelClient,
 ) {
   const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+  if (await isStopped(db, project.userId)) throw new TranslateError(msg("Everything is stopped. Resume first."));
   const [run] = await db.insert(runs).values({ projectId }).returning();
   const done: Record<string, string> = {};
   for (let at = 0; at < Math.min(strings.length, MAX_PER_CALL); at += BATCH) {

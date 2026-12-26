@@ -122,7 +122,7 @@ export function EditElement({ projectId, scope, element, onTry, onSaved, onAsk }
   }
 
   return (
-    <div className="bg-card max-h-64 space-y-2 overflow-auto rounded-md border p-2 text-sm">
+    <div className="bg-card max-h-36 shrink-0 space-y-2 overflow-auto rounded-md border p-2 text-sm">
       {element.text && (
         <label className="block space-y-1">
           <span className="font-medium"><T k="Text" /></span>

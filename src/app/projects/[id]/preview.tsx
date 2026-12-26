@@ -196,7 +196,7 @@ export function Preview({ projectId, scope, active, canAsk }: Props) {
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto">
       {(live || state === "starting") && (
         <div className="flex flex-wrap items-center gap-1">
           <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={tr("Back")} title={tr("Back")} disabled={!live} onClick={() => send("back")}><ArrowLeft /></Button>
@@ -294,7 +294,8 @@ export function Preview({ projectId, scope, active, canAsk }: Props) {
         />
       )}
       {live && (
-        <div className="bg-muted/40 flex min-h-0 flex-1 justify-center overflow-auto rounded-md border">
+        // Never squeezed away: the panel for editing above it shows its effect here.
+        <div className="bg-muted/40 flex min-h-32 flex-1 justify-center overflow-auto rounded-md border">
           {device === "all" ? (
             <div ref={measure} className="flex h-full w-full items-start justify-center" style={{ gap: GAP }}>
               {SCREENS.map(({ name, width: screen }) => {
