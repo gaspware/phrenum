@@ -9,7 +9,7 @@ import type { Preview, PublicTarget } from "@/lib/deploy/sftp";
 import { problem } from "@/lib/ui/problem";
 
 type Task = { id: string; title: string };
-type Shown = Preview & { branch: string };
+type Shown = Preview & { branch: string; tested: boolean | null; env: "test" | "live" };
 
 export function SftpDeploy({ projectId, tasks }: { projectId: string; tasks: Task[] }) {
   const tr = useT();
@@ -65,12 +65,18 @@ export function SftpDeploy({ projectId, tasks }: { projectId: string; tasks: Tas
     if (await post({ action: "trust", hostKey: found.hostKey })) await load();
   }
 
+  async function review(env: Shown["env"]) {
+    const found = await post<Shown>({ action: "preview", env });
+    setShown(found ? { ...found, env } : undefined);
+  }
+
   const overwrites = shown?.files.filter((f) => f.overwrites).length ?? 0;
 
   async function deploy() {
     if (!shown || !target) return;
-    if (!window.confirm(tr("Upload {length} files to {host}:{remoteDir}, overwriting {overwrites}?", { length: shown.files.length, host: target.host, remoteDir: target.remoteDir, overwrites: overwrites }))) return;
-    const done = await post<{ count: number }>({ action: "deploy", confirmed: true, digest: shown.digest });
+    const remoteDir = shown.env === "test" ? target.testDir : target.remoteDir;
+    if (!window.confirm(tr("Upload {length} files to {host}:{remoteDir}, overwriting {overwrites}?", { length: shown.files.length, host: target.host, remoteDir: remoteDir, overwrites: overwrites }))) return;
+    const done = await post<{ count: number }>({ action: "deploy", env: shown.env, confirmed: true, digest: shown.digest });
     if (done) {
       setShown(undefined);
       setMessage(tr("Uploaded {count} files.", { count: done.count }));
@@ -115,7 +121,8 @@ export function SftpDeploy({ projectId, tasks }: { projectId: string; tasks: Tas
             </label>
           )}
           {input("folder", tr("Folder to upload"), tr("dist, or . for the whole project"), ".")}
-          {input("remoteDir", tr("Remote folder"), "public_html")}
+          {input("remoteDir", tr("Remote folder (live)"), "public_html")}
+          {input("testDir", tr("Test folder (optional)"), "public_html/test")}
           <label className="block text-sm">
             <T k="Leave out (one name or path per line)" />
             <textarea name="exclude" rows={2} defaultValue={target?.exclude} placeholder={tr("tests\nconfig.local.php")} className={field} />
@@ -131,6 +138,7 @@ export function SftpDeploy({ projectId, tasks }: { projectId: string; tasks: Tas
           <p className="text-sm break-all">
             <T k="<0>{folder}</0> to <1>{username}@{host}:{remoteDir}</1>" v={{ folder: target.folder, username: target.username, host: target.host, remoteDir: target.remoteDir }} c={[<code key="0" />, <code key="1" />]} />
           </p>
+          {target.testDir && <p className="text-muted-foreground text-sm break-all"><T k="Test folder: <0>{folder}</0>" v={{ folder: target.testDir }} c={[<code key="0" />]} /></p>}
           {tasks.length > 1 && (
             <label className="block text-sm">
               <T k="Files from" />
@@ -141,9 +149,14 @@ export function SftpDeploy({ projectId, tasks }: { projectId: string; tasks: Tas
             </label>
           )}
           <div className="flex flex-wrap gap-2">
+            {target.hostKey && target.testDir && (
+              <Button type="button" disabled={busy} onClick={() => review("test")}>
+                {busy ? <T k={"Working…"} /> : <T k={"Upload to test"} />}
+              </Button>
+            )}
             {target.hostKey && (
-              <Button type="button" disabled={busy} onClick={async () => setShown((await post<Shown>({ action: "preview" })) ?? undefined)}>
-                {busy ? <T k={"Working…"} /> : <T k={"Review upload"} />}
+              <Button type="button" variant={target.testDir ? "outline" : "default"} disabled={busy} onClick={() => review("live")}>
+                {busy ? <T k={"Working…"} /> : target.testDir ? <T k={"Promote to live"} /> : <T k={"Review upload"} />}
               </Button>
             )}
             <Button type="button" variant={target.hostKey ? "ghost" : "default"} disabled={busy} onClick={confirmKey}>
@@ -162,6 +175,11 @@ export function SftpDeploy({ projectId, tasks }: { projectId: string; tasks: Tas
               <p className="text-sm">
                 <T k="From branch <0>{branch}</0>: {length} files, {overwrites} overwrite a file on the server. Nothing is deleted." v={{ branch: shown.branch, length: shown.files.length, overwrites: overwrites }} c={[<code key="0" />]} />
               </p>
+              {shown.tested !== null && (
+                <p className={shown.tested ? "text-sm" : "text-destructive text-sm"}>
+                  {shown.tested ? <T k={"These are the same files as on the test version."} /> : <T k={"These files differ from the test version. Upload to test first to try them."} />}
+                </p>
+              )}
               <ul className="bg-muted max-h-80 overflow-auto rounded-md p-2 font-mono text-xs">
                 {shown.files.map((f) => <li key={f.path} className="break-all">{f.overwrites ? <T k={"overwrite"} /> : <T k={"new"} />} {f.path}</li>)}
               </ul>
