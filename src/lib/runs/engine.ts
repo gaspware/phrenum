@@ -37,6 +37,8 @@ import {
 } from "@/lib/repositories";
 import { findImages, imageInfo, imageReference, saveImages, type Upload } from "@/lib/images";
 import { MAX_IMAGES } from "@/lib/images/shared";
+import { libraryList, libraryTitles } from "@/lib/library";
+import { packRules, packSkills } from "@/lib/packs";
 import { loadSkills } from "@/lib/skills";
 import { findMentions, MAX_MENTIONS } from "@/lib/ui/file-mentions";
 import { projectEnv } from "@/lib/variables";
@@ -343,19 +345,23 @@ async function execute(context: RunContext, message: string, { after, quiet, clo
       context.environment = [context.environment, repositoriesNote(project.repository, repositories)].filter(Boolean).join("\n\n");
     }
     context.documents = await listDocuments(db, projectId);
+    // A stranger's text must not get to quote the owner's library.
+    context.library = context.untrusted ? [] : await libraryTitles(db, projectId);
     context.notes = [
       await accountRules(db, project.userId),
       designNotes(project.studio.design),
       context.documents.length ? documentList(context.documents) : undefined,
+      context.library.length ? libraryList(context.library) : undefined,
+      packRules(project.practicePacks),
       await notePrompt(db, projectId),
     ].filter(Boolean).join("\n\n") || undefined;
-    context.skills = await loadSkills(db, sandbox, workspace, userId);
+    // The user's own and the repository's come first, and keep a shared name.
+    context.skills = uniqueByName([...await loadSkills(db, sandbox, workspace, userId), ...packSkills(project.practicePacks)]);
     context.customAgents = await listCustomAgents(db, userId);
     if (!context.model) context.cheap = await cheapModel(db, projectId, userId);
     if (!context.untrusted) {
       context.mcp = await openMcp(db, projectId);
       context.plugins = await openPlugins(db, projectId);
-      // The user's own and the repository's come first, and keep a shared name.
       context.skills = uniqueByName([...context.skills, ...context.plugins.skills]);
       context.customAgents = uniqueByName([...context.customAgents, ...context.plugins.agents]);
     }

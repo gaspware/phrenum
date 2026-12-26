@@ -42,6 +42,7 @@ import { McpServers } from "./mcp";
 import { Memory } from "./memory";
 import { ModelPicker } from "./model-picker";
 import { Presets } from "./presets";
+import { PracticePacks } from "./packs";
 import { Plugins } from "./plugins";
 import { Network } from "./network";
 import { ProjectType } from "./project-type";
@@ -240,6 +241,7 @@ export default async function ProjectSettings({ params, searchParams }: PageProp
       <DeleteProject projectId={project.id} repository={project.repository} />
       </div>
       {!claude && <div data-group="knowledge" className="space-y-6">
+        <PracticePacks projectId={project.id} chosen={project.practicePacks} />
         <Memory projectId={project.id} initial={await listNotes(db, project.id)} />
         <ClaudeImport projectId={project.id} documents={await listDocuments(db, project.id)} />
       </div>}
