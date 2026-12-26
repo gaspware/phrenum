@@ -26,6 +26,15 @@ export const VIEWS = [
       || any(/\.(sql|sqlite3?|db|prisma)$|(^|\/)(migrations|drizzle)\/|(^|\/)(artisan|wp-config[^/]*\.php|drizzle\.config\.\w+)$/i)(traits),
   },
   {
+    id: "api", label: msg("API"),
+    // Projects with server code.
+    fits: any(/(^|\/)(api|routes)\/|(^|\/)(server\.[tj]s|artisan|manage\.py|openapi\.json|swagger\.json)$/),
+  },
+  {
+    id: "languages", label: msg("languages"),
+    fits: any(/(^|\/)(locales?|messages|lang|i18n|translations|l10n)\/.*\.(json|arb)$|\.arb$|(^|\/)res\/values[^/]*\/strings\.xml$/),
+  },
+  {
     id: "outputs", label: msg("outputs"),
     // Apps, games, hardware and notebooks: what gets built into a file to take away.
     fits: any(/\.(ipynb|ino|kt|swift|csproj|apk|aab|hex|uf2)$|(^|\/)(outputs|dist|release)\/|(^|\/)(platformio\.ini|CMakeLists\.txt|Makefile|Cargo\.toml|go\.mod|pyproject\.toml|build\.gradle(\.kts)?|pubspec\.yaml|eas\.json|tauri\.conf\.json|capacitor\.config\.\w+|project\.godot)$/),

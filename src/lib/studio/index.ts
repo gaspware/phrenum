@@ -187,7 +187,7 @@ async function readSite(address: string, read: typeof webRead) {
 }
 
 export async function makePage(
-  db: Db, project: Project, { address, notes, images }: { address?: unknown; notes?: unknown; images: Upload[] },
+  db: Db, project: Project, { address, notes, images, layout }: { address?: unknown; notes?: unknown; images: Upload[]; layout?: string },
   locale: string, client?: ModelClient, read = webRead,
 ): Promise<Page> {
   const url = text(address, 2_000);
@@ -196,7 +196,7 @@ export async function makePage(
   const site = url ? await readSite(url, read) : "";
   const answer = await ask(db, project, {
     slot: "builder", locale, images, maxOutputTokens: 16_000,
-    text: [wishes, url && `Address: ${url}`, site].filter(Boolean).join("\n\n") || "Make the page in the picture.",
+    text: [wishes, url && `Address: ${url}`, site, layout && `The design's layers, with places and sizes in pixels:\n${layout}`].filter(Boolean).join("\n\n") || "Make the page in the picture.",
     instructions: "Make one working web page that looks and works like what is shown: a picture, a sketch, or a " +
       "website. One HTML file with its CSS and JavaScript inline, no outside files, fitting both phones and wide " +
       "screens. Use your own placeholder images and logo (CSS or data: SVG). Answer with the HTML file alone, " +
