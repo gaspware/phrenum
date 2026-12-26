@@ -134,6 +134,16 @@ People sign in with GitHub, GitLab, Gitea, an email password or a passkey, with 
 - **Mentions:** `@<app-slug>` in an issue, pull request or review comment starts a run only if the author can sign in to Plenum and has write access to the repository. Mentions in quotes and code are ignored. On a pull request, the run works on its branch, which becomes the project's working branch; pull requests from forks and uncommitted changes are declined. A mention on an issue switches back to the project's own branch.
 - **Autopilot** (project setting, off by default): review comments and change requests on pull requests Plenum pushed start a run that commits and pushes, and failing checks are repaired. No mention is needed, but the reviewer needs write access; bots are ignored. It shares the CI repair attempt limit and never merges. On Gitea only the review's own text arrives, not its inline comments. A Gitea webhook added earlier needs the pull request review event.
 
+## iPhone apps
+
+A GitHub project can build for iPhone on GitHub's Mac machines (**Outputs > iPhone app**). Plenum's GitHub App may not write workflow files, so you add `.github/workflows/plenum-ios.yml` yourself from the link there. A build pushes a `plenum-ios/…` branch at the published commit and removes the previous one. Other workflows that run on every push run on it too.
+
+- **Test build:** for the iOS Simulator, with no Apple account. Download it from the run on GitHub.
+- **TestFlight:** needs an Apple developer account, the app created in App Store Connect, and the repository secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` (an API key with the Admin role). The build job never gets them; a second job signs and uploads what it built.
+- Anyone who can change workflow files or push to the repository with that permission can read its secrets.
+- Entitlements are kept for the app, not for app extensions.
+- GitHub bills Mac minutes at a higher rate than Linux ones.
+
 ## Claude Code
 
 Off by default. With `CLAUDE_CODE=1` the sandbox image includes the published Claude Code package, unmodified, and each task gets a **Run Claude Code** terminal beside the shell. By turning it on you accept Anthropic's [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) and the [conditions for offering Claude Code](https://code.claude.com/docs/en/legal-and-compliance). Rebuild the images after changing it. A project can also be a **terminal project** that runs Claude Code (chosen when it is created, or in its settings): the terminal, files and editor, without Plenum's agents.
