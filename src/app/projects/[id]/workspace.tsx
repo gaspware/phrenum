@@ -10,7 +10,7 @@ import { T, useT } from "@/lib/i18n/client";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { onAlertClick } from "@/lib/alerts/browser";
-import { ASK_AI, OPEN_CONVERSATION, PREFILL } from "@/lib/files/signals";
+import { ASK_AI, OPEN_CONVERSATION, PREFILL, START_IDEA } from "@/lib/files/signals";
 import { linkWindows } from "@/lib/files/window-link";
 import type { Task } from "@/lib/tasks";
 import { remember } from "@/lib/ui/lists";
@@ -48,6 +48,7 @@ import { AddonsPanel } from "./addons";
 import { AssetsPanel } from "./assets";
 import { ClaudeChat } from "./claude-chat";
 import { DatabasePanel } from "./database";
+import { DesignPanel } from "./design";
 import { NetworkRequests } from "./network-requests";
 import { OutputsPanel } from "./outputs";
 import { GoalsPanel } from "./goals";
@@ -60,7 +61,7 @@ import { TerminalPanel, type TerminalHandle } from "./terminal";
 const MOBILE = [msg("files"), msg("editor"), msg("preview"), msg("terminal"), msg("chat")] as const;
 /** Vibe mode's panels and tabs. */
 const VIBE_MOBILE = [msg("chat"), msg("preview"), msg("ship")] as const;
-const VIBE_VIEWS = [msg("preview"), msg("ship"), msg("plan")] as const;
+const VIBE_VIEWS = [msg("preview"), msg("design"), msg("ship"), msg("plan")] as const;
 const MAX_RECENT = 10;
 
 type Props = {
@@ -127,7 +128,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   const ci = useCi(projectId);
   const githubAlert = useGitHubAlert(projectId, scope);
   const offered = (vibe ? VIBE_VIEWS.filter((name) => name !== "plan" || hasPlan) : VIEWS.map((v) => v.id))
-    .filter((name) => !terminalProject || (name !== "plan" && name !== "goals" && name !== "team"))
+    .filter((name) => !terminalProject || (name !== "plan" && name !== "design" && name !== "goals" && name !== "team"))
     .filter((name) => owner || (name !== "github" && name !== "goals" && name !== "ship"));
   /** A view that vibe mode hides gives way to the preview. */
   const shown: ViewId = (offered as readonly ViewId[]).includes(view) ? view : "preview";
@@ -229,6 +230,18 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
     const show = () => setMobile("chat");
     window.addEventListener(PREFILL, show);
     return () => window.removeEventListener(PREFILL, show);
+  }, []);
+
+  // A description of a new app, sent on from the start box.
+  const [idea, setIdea] = useState("");
+  useEffect(() => {
+    const start = (event: Event) => {
+      setIdea((event as CustomEvent<string>).detail);
+      setView("design");
+      setMobile("editor");
+    };
+    window.addEventListener(START_IDEA, start);
+    return () => window.removeEventListener(START_IDEA, start);
   }, []);
 
   // A click on an alert while this project is already open.
@@ -451,6 +464,9 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
                   <p><T k="Pick a file from Files<0>, or press {label} to search</0>." v={{ label: SHORTCUTS.quickOpen.label }} c={[<span key="0" className="pointer-coarse:hidden" />]} /></p>
                 </div>
               )}
+            </div>
+            <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "design" && "hidden")}>
+              {terminalProject ? null : ready ? <DesignPanel key={scope} projectId={projectId} scope={scope} idea={idea} /> : <NoCheckout />}
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "preview" && "hidden")}>
               {ready ? <Preview key={scope} projectId={projectId} scope={scope} active={shown === "preview"} canAsk={!terminalProject} /> : <NoCheckout />}

@@ -2,6 +2,7 @@
  * Starts and stops runs. A checkout has at most one active run (the database enforces it), and
  * no more runs are active than sandboxes may run.
  */
+import { designNotes } from "@/lib/studio/rules";
 import { and, desc, eq } from "drizzle-orm";
 
 import type { Db } from "@/db";
@@ -344,6 +345,7 @@ async function execute(context: RunContext, message: string, { after, quiet, clo
     context.documents = await listDocuments(db, projectId);
     context.notes = [
       await accountRules(db, project.userId),
+      designNotes(project.studio.design),
       context.documents.length ? documentList(context.documents) : undefined,
       await notePrompt(db, projectId),
     ].filter(Boolean).join("\n\n") || undefined;
