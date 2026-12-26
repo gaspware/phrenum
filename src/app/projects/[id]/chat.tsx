@@ -19,6 +19,7 @@ import { readStored, useStored, writeStored } from "@/lib/ui/stored";
 import { scoped } from "@/lib/ui/scope";
 import { takeShared } from "@/lib/share-target";
 import { parseCommand, withCommand, type Mode } from "@/lib/commands";
+import { MAX_IMAGES } from "@/lib/images/shared";
 
 import { AttachButton, AttachmentTray, Thumbnail, useAttachments, useVision } from "./attachments";
 import { AlertPrompt } from "./alert-prompt";
@@ -30,6 +31,7 @@ import { Plans } from "./plans";
 import { ProofCard } from "./proof-card";
 import { Queue } from "./queue";
 import { useSavedPrompts } from "./saved-prompts";
+import { RecordBug } from "./record-bug";
 import { VoiceButton } from "./voice";
 import { RunChanges, useUndo } from "./run-changes";
 import { ThreadHeader, threadOf, threadsOf, ThreadRow } from "./threads";
@@ -612,6 +614,16 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
         <MentionButton onClick={mentions.start} />
         <AttachButton onPick={(files) => void attachments.add(files)} />
         <VoiceButton onText={(text) => setDraft(draft.trim() ? `${draft.trimEnd()} ${text}` : text)} onError={setError} />
+        {!thread && (
+          <RecordBug
+            room={MAX_IMAGES - attachments.images.length} onError={setError}
+            // Into the box and unsent: the user sees the pictures before anything leaves the browser.
+            onRecorded={(files, report) => {
+              setDraft(withCommand("debug", [parseCommand(draft).text.trim(), report].filter(Boolean).join("\n\n")));
+              void attachments.add(files);
+            }}
+          />
+        )}
         <span className="text-muted-foreground mr-auto text-xs" title={tr("/plan: {label}", { label: SHORTCUTS.planMode.label })}>
           {parseCommand(draft).mode !== "implement" && tr("/{mode}: nothing gets changed", { mode: parseCommand(draft).mode })}
         </span>
