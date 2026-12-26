@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 
 import type { Db } from "@/db";
 import { agentCommits, ciFailures, projects, workspaces } from "@/db/schema";
+import { fireInBackground } from "@/lib/automations";
 import type { ForgeId } from "@/lib/forges/config";
 import { FAILED_CONCLUSIONS } from "@/lib/github-app";
 
@@ -85,6 +86,13 @@ export async function recordCiResult(db: Db, result: CiResult) {
       .values({ projectId: project.id, workspaceId: checkout.workspaceId, sha, check, conclusion, detail: detail.slice(0, 1_000), status })
       .onConflictDoNothing().returning();
     if (row?.status === "pending") waiting.push(project.id);
+    // One that repair takes is not also an automation's.
+    else if (row) {
+      fireInBackground(db, {
+        projectId: project.id, trigger: "ci.failed", key: `ci:${sha}:${check}`, title: `CI failed: ${check}`,
+        details: { check, conclusion, commit: sha, summary: detail.slice(0, 1_000) },
+      });
+    }
   }
   return waiting;
 }

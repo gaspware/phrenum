@@ -13,6 +13,7 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { getBoard, MAX_TASK } from "@/lib/board";
 import { listInbox } from "@/lib/inbox";
 import { listProjects } from "@/lib/projects/create";
+import { listIssues } from "@/lib/trackers";
 import { STATUS_LABELS } from "@/lib/schedules/rules";
 
 import { Refresh } from "../backups/refresh";
@@ -36,8 +37,8 @@ export default async function TaskBoard({ searchParams }: PageProps<"/board">) {
   if (!user) redirect("/");
   const { error } = await searchParams;
   const db = getDb();
-  const [board, projects, inbox] = await Promise.all([
-    getBoard(db, user.id), listProjects(db, user.id), listInbox(db, user.id),
+  const [board, projects, inbox, issues] = await Promise.all([
+    getBoard(db, user.id), listProjects(db, user.id), listInbox(db, user.id), listIssues(db, user.id),
   ]);
   const usable = projects.filter((p) => p.kind !== "terminal");
   const busy = board.started.some((t) => t.status === "running");
@@ -103,6 +104,41 @@ export default async function TaskBoard({ searchParams }: PageProps<"/board">) {
           </Card>
         ) : (
           <Card className="text-sm"><T k="<0>Create a project</0> to queue tasks." c={[<Link key="0" className="underline" href="/projects/new" />]} /></Card>
+        )}
+        {issues.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-semibold"><T k="From your trackers" /></h2>
+              <Action action="sync"><T k="Sync now" /></Action>
+            </div>
+            <ul className="space-y-3">
+              {issues.map((issue) => (
+                <li key={issue.id}>
+                  <Card className="space-y-2 text-sm">
+                    <p className="text-muted-foreground wrap-anywhere">
+                      {issue.repository} · <a className="underline" href={issue.url} target="_blank" rel="noreferrer">{issue.ref}</a>
+                    </p>
+                    <p className="wrap-anywhere">{issue.title}</p>
+                    {issue.body && (
+                      <details>
+                        <summary className="cursor-pointer"><T k="Description" /></summary>
+                        <p className="mt-2 wrap-anywhere whitespace-pre-wrap">{issue.body}</p>
+                      </details>
+                    )}
+                    <form method="post" action="/api/board" className="flex flex-wrap items-center gap-3">
+                      <input type="hidden" name="action" value="issue" />
+                      <input type="hidden" name="id" value={issue.id} />
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" name="openPullRequest" />
+                        <T k="Push the branch and open a pull request when done" />
+                      </label>
+                      <Button type="submit" variant="outline" size="sm"><T k="Add to queue" /></Button>
+                    </form>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         {board.started.length > 0 && (
           <section className="space-y-3">

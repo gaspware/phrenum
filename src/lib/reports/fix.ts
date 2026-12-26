@@ -26,7 +26,8 @@ async function seesImages({ db }: RunDeps, projectId: string, userId: string) {
   return Boolean(credential) && (await visionOf(slot, credential!).catch(() => false)) === true;
 }
 
-export async function startFix(report: Report, deps: RunDeps = { db: getDb() }) {
+/** `instructions` are the owner's own, from an automation. */
+export async function startFix(report: Report, deps: RunDeps = { db: getDb() }, instructions = "") {
   const { db } = deps;
   const [project] = await db.select().from(projects).where(eq(projects.id, report.projectId));
   if (!(await mayRunFor(db, project.userId, allowedLogins()))) throw new ReportError(msg("The project's user no longer has access."));
@@ -38,7 +39,7 @@ export async function startFix(report: Report, deps: RunDeps = { db: getDb() }) 
     const images = report.screenshot && (await seesImages(deps, project.id, project.userId))
       ? parseUploads([{ name: "screenshot", data: report.screenshot }]) ?? [] : [];
     const started = await startRun({ ...deps, unattended: true, untrusted: true }, {
-      projectId: project.id, userId: project.userId, mode: "plan", message: fixRequest(report), images,
+      projectId: project.id, userId: project.userId, mode: "plan", message: [fixRequest(report), instructions].filter(Boolean).join("\n\n"), images,
       title: `${report.kind === "bug" ? "Bug report" : "App error"}: ${report.message.split("\n")[0]}`.slice(0, 80),
       limits: { maxTokens: MAX_TOKENS, maxUsd: null }, actor: "Error report",
     });

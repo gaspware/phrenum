@@ -7,6 +7,10 @@ import { getT } from "@/lib/i18n/server";
 import { AppHeader } from "@/components/app-header";
 import { field, Page } from "@/components/page";
 import { SettingsSections } from "@/components/settings-sections";
+import { listAutomations } from "@/lib/automations";
+import { listTrackers } from "@/lib/trackers";
+import { Automations } from "./automations";
+import { Trackers } from "./trackers";
 import { getDb } from "@/db";
 import { runs } from "@/db/schema";
 import { getLimits, usageTotals, type Limits } from "@/lib/agents/budget";
@@ -245,6 +249,7 @@ export default async function ProjectSettings({ params, searchParams }: PageProp
         <Variables projectId={project.id} initial={await listVariables(db, project.id)} />
         {!claude && <McpServers projectId={project.id} initial={await listServers(db, project.id)} />}
         {!claude && <Plugins projectId={project.id} initial={await listPlugins(db, project.id)} />}
+        {!claude && <Trackers projectId={project.id} initial={await listTrackers(db, project.id)} />}
         <Network projectId={project.id} ask={project.networkAsk} initial={await listHosts(db, project.id)} />
       </div>
       <div data-group="running" className="space-y-6">
@@ -254,6 +259,7 @@ export default async function ProjectSettings({ params, searchParams }: PageProp
           docker={project.runnerId ? project.docker : null}
         />
         <DevEnvironment projectId={project.id} initial={project.devSetup} />
+        {!claude && <Automations projectId={project.id} initial={await listAutomations(db, project.id)} />}
         {!claude && <p className="text-sm"><a className="underline" href={`/projects/${project.id}/schedules`}><T k="Schedules →" /></a></p>}
       </div>
       <div data-group="shipping" className="space-y-6">

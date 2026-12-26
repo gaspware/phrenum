@@ -36,6 +36,9 @@ export function DesignPanel({ projectId, scope, idea }: { projectId: string; sco
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [link, setLink] = useState("");
+  const [token, setToken] = useState("");
+  const [frames, setFrames] = useState<{ id: string; name: string }[]>();
   const attachments = useAttachments();
   const url = `/api/projects/${projectId}/studio`;
 
@@ -216,7 +219,7 @@ export function DesignPanel({ projectId, scope, idea }: { projectId: string; sco
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-semibold"><T k="From a picture or address" /></h2>
+        <h2 className="font-semibold"><T k="From a picture, address or Figma" /></h2>
         <form
           className="space-y-2"
           onSubmit={(e) => {
@@ -247,6 +250,33 @@ export function DesignPanel({ projectId, scope, idea }: { projectId: string; sco
           <Button type="submit" size="sm" disabled={Boolean(busy) || attachments.busy}>
             {busy === "page" ? <T k="Drawing the page…" /> : <T k="Make the page" />}
           </Button>
+        </form>
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void post<{ frames: { id: string; name: string }[] }>("figma-frames", { link, token }).then((found) => {
+              if (!found) return;
+              setFrames(found.frames);
+              setToken("");
+            });
+          }}
+        >
+          <h3 className="font-medium"><T k="From Figma" /></h3>
+          <input aria-label={tr("Figma link")} placeholder={tr("Link to a Figma file or frame")} required value={link} onChange={(e) => { setLink(e.target.value); setFrames(undefined); }} className={field} />
+          <input type="password" autoComplete="off" aria-label={tr("Figma token")} placeholder={tr("Figma access token (only the first time)")} value={token} onChange={(e) => setToken(e.target.value)} className={field} />
+          <Button type="submit" size="sm" disabled={Boolean(busy)}>
+            {busy === "figma-frames" ? <T k="Thinking…" /> : <T k="Show frames" />}
+          </Button>
+          {frames && !frames.length && <p className="text-muted-foreground text-sm"><T k="Nothing found." /></p>}
+          <div className="flex flex-wrap gap-1">
+            {frames?.map((frame) => (
+              <Button key={frame.id} type="button" size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void update("figma-frame", { link, id: frame.id })}>
+                {frame.name}
+              </Button>
+            ))}
+          </div>
+          {busy === "figma-frame" && <p role="status" className="text-sm"><T k="Drawing the page…" /></p>}
         </form>
         {studio.page && page && (
           <div className="space-y-2">
