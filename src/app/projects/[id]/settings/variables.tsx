@@ -108,6 +108,7 @@ export function Variables({ projectId, initial }: { projectId: string; initial: 
                 <code className="block truncate text-sm font-medium" title={v.name}>{v.name}</code>
                 <div className="text-muted-foreground flex items-center gap-2 text-xs">
                   {v.secret && <span className="bg-muted text-foreground rounded px-1.5"><T k="Secret" /></span>}
+                  {v.reach && <span className="bg-muted text-foreground rounded px-1.5"><T k="Kept from agents" /></span>}
                   <span className="truncate font-mono">{v.secret ? "••••••••" : v.value || <T k={"(empty)"} />}</span>
                 </div>
               </div>

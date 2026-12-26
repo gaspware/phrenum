@@ -20,6 +20,7 @@ import { scoped } from "@/lib/ui/scope";
 import { takeShared } from "@/lib/share-target";
 import { parseCommand, withCommand, type Mode } from "@/lib/commands";
 import { MAX_IMAGES } from "@/lib/images/shared";
+import { guessMode } from "@/lib/start-box";
 
 import { AttachButton, AttachmentTray, Thumbnail, useAttachments, useVision } from "./attachments";
 import { AlertPrompt } from "./alert-prompt";
@@ -32,6 +33,7 @@ import { ProofCard } from "./proof-card";
 import { Queue } from "./queue";
 import { useSavedPrompts } from "./saved-prompts";
 import { RecordBug } from "./record-bug";
+import { StartMode } from "./start-mode";
 import { VoiceButton } from "./voice";
 import { RunChanges, useUndo } from "./run-changes";
 import { ThreadHeader, threadOf, threadsOf, ThreadRow } from "./threads";
@@ -172,10 +174,20 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
 
   const stop = () => void fetch(scoped(`/api/projects/${projectId}/stop`, conversationId ?? ""), { method: "POST" });
   useShortcut("stop", () => running && stop());
-  useShortcut("planMode", () => {
-    const { mode, text } = parseCommand(draft);
-    setDraft(withCommand(mode === "plan" ? "implement" : "plan", text));
-  });
+  // What the start box does with the draft: a typed command, else the mode chosen for it, else Plenum's pick.
+  const typed = parseCommand(draft);
+  const chosenKey = `${draftKey}:mode`;
+  const chosen = useStored(chosenKey, "") as Mode | "";
+  const setChosen = (mode: Mode | "") => writeStored(chosenKey, mode);
+  // A message to a thread, or added to a run, is not guessed at: it would be queued instead of read at once.
+  const picked = running || thread ? "implement" : guessMode(draft);
+  const mode = typed.mode !== "implement" ? typed.mode : chosen || picked;
+  /** Undefined goes back to Plenum's pick. */
+  function choose(next: Mode | "") {
+    if (typed.mode !== "implement") setDraft(typed.text);
+    setChosen(next);
+  }
+  useShortcut("planMode", () => choose(mode === "plan" ? "" : "plan"));
 
   const empty = !draft.trim() && !attachments.images.length;
 
@@ -191,9 +203,9 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
     if (thread) return tell();
     setSending(true);
     const extras = { images: images.map(({ name, data }) => ({ name, data })) };
-    const { mode, text } = parseCommand(draft);
-    if (await start(text, mode, extras, kind)) {
+    if (await start(typed.text, mode, extras, kind)) {
       setDraft("");
+      setChosen("");
       attachments.clear();
     }
     setSending(false);
@@ -312,6 +324,8 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
     const { text = "", mode, imageIds = [], from = 0 } = body;
     setEvents((all) => all.filter((e) => e.id < from));
     setDraft(withCommand(mode, draft.trim() ? `${text}\n\n${draft}` : text));
+    // Taken back as it was sent, not picked anew.
+    setChosen(mode);
     for (const id of imageIds) await attachAgain(id, "image");
     input.current?.focus();
   }
@@ -364,6 +378,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
   async function editQueued(item: QueuedItem) {
     if (!(await queueAction(item, "DELETE"))) return;
     setDraft(draft.trim() ? `${draft}\n\n${item.text}` : withCommand(item.mode, item.text));
+    if (!draft.trim()) setChosen(item.mode);
     for (const id of item.imageIds) await attachAgain(id, "image");
     input.current?.focus();
   }
@@ -414,7 +429,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
           <li className="space-y-2 text-sm">
             <p className="font-semibold"><T k="What should Plenum do?" /></p>
             <p className="text-muted-foreground">
-              <T k="Each task gets a branch and sandbox of its own, so you can start another while one runs. Describe a change or ask a question. Start with /plan to review a plan before any file changes." />
+              <T k="Each task gets a branch and sandbox of its own, so you can start another while one runs. Describe a change, a bug or a question. Plenum picks how to handle it, and you can change that below the box." />
             </p>
             {EXAMPLES.map((example) => (
               <Button
@@ -571,10 +586,11 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
       {error && <p role="alert" className="text-destructive">{tr(error)}</p>}
       {!conversationId && models.length > 1 && (
         <CompareStart
-          projectId={projectId} models={models} draft={draft}
+          projectId={projectId} models={models} draft={typed.text} mode={mode}
           onStarted={(id) => {
             setDraft("");
-            window.dispatchEvent(new CustomEvent(OPEN_CONVERSATION, { detail: { id, title: draft.slice(0, 80) } }));
+            setChosen("");
+            window.dispatchEvent(new CustomEvent(OPEN_CONVERSATION, { detail: { id, title: typed.text.slice(0, 80) } }));
           }}
         />
       )}
@@ -600,7 +616,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
             required={!attachments.images.length} onPaste={attachments.onPaste}
             placeholder={thread
               ? tr("Write to this thread…")
-              : running ? tr("Add to this run…") : tr("Message Plenum. @ adds a file, / a command or saved prompt.")}
+              : running ? tr("Add to this run…") : tr("Say what you want. @ adds a file, / a command or saved prompt.")}
             {...mentions.inputProps}
             onKeyDown={(e) => {
               if (mentions.onKey(e) || prompts.onKey(e) || e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
@@ -624,9 +640,9 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
             }}
           />
         )}
-        <span className="text-muted-foreground mr-auto text-xs" title={tr("/plan: {label}", { label: SHORTCUTS.planMode.label })}>
-          {parseCommand(draft).mode !== "implement" && tr("/{mode}: nothing gets changed", { mode: parseCommand(draft).mode })}
-        </span>
+        {thread ? <span className="mr-auto" /> : (
+          <StartMode mode={mode} picked={picked} auto={!chosen && typed.mode === "implement"} onChoose={choose} />
+        )}
         {running && !thread ? (
           // Together, so that they wrap as one row in a narrow panel.
           <div className="flex gap-2">
