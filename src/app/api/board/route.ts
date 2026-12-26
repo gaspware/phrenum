@@ -6,6 +6,7 @@ import { addTask, BoardError, clearFinished, moveTask, removeTask, setBoard } fr
 import { kickBoard } from "@/lib/board/runner";
 import { appUrl } from "@/lib/config";
 import { msg } from "@/lib/i18n";
+import { queueIssue, syncUser } from "@/lib/trackers";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -22,6 +23,13 @@ export async function POST(request: Request) {
           projectId: text("projectId"), prompt: text("prompt"), openPullRequest: form.has("openPullRequest"),
         });
         kickBoard();
+        break;
+      case "issue":
+        await queueIssue(db, user.id, id, form.has("openPullRequest"));
+        kickBoard();
+        break;
+      case "sync":
+        await syncUser(db, user.id);
         break;
       case "up":
       case "down":

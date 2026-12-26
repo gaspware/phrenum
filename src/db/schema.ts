@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, bigserial, boolean, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid , type AnyPgColumn } from "drizzle-orm/pg-core";
 
 import type { Studio } from "@/lib/studio/rules";
 import type { Manifest } from "@/lib/plugins/rules";
@@ -15,6 +15,8 @@ import type { Kind } from "@/lib/memory/rules";
 import type { PlanStatus } from "@/lib/plans/rules";
 import type { RunStatus as ScheduleStatus } from "../lib/schedules/rules";
 import type { GoalStatus } from "@/lib/goals/rules";
+import type { Action, Trigger } from "@/lib/automations/rules";
+import type { TrackerKind } from "@/lib/trackers/rules";
 import type { McpTool } from "@/lib/mcp/rules";
 
 const id = () => uuid().primaryKey().defaultRandom();
@@ -943,6 +945,10 @@ export const boardTasks = pgTable(
     pullRequest: text(),
     /** Started by the project's coordinator: runs whether or not the board is on, and is reported to its chat. */
     coordinator: boolean().notNull().default(false),
+    /** Queued by an automation: runs whether or not the board is on. */
+    automatic: boolean().notNull().default(false),
+    /** The tracker issue it was queued from. */
+    issueId: uuid().references((): AnyPgColumn => trackerIssues.id, { onDelete: "set null" }),
     /** When the coordinator's chat was told how it ended. */
     reportedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
@@ -1156,4 +1162,71 @@ export const goalSteps = pgTable(
     finishedAt: timestamp({ withTimezone: true }),
   },
   (t) => [index().on(t.goalId)],
+);
+
+/** "When this happens in the project, do that." See lib/automations. */
+export const automations = pgTable(
+  "automations",
+  {
+    id: id(),
+    projectId: uuid().notNull().references(() => projects.id, { onDelete: "cascade" }),
+    trigger: text().$type<Trigger>().notNull(),
+    action: text().$type<Action>().notNull(),
+    instructions: text().notNull().default(""),
+    perDay: integer().notNull(),
+    enabled: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.projectId)],
+);
+
+/** One event an automation acted on. The key keeps it from acting on the same event twice. */
+export const automationFirings = pgTable(
+  "automation_firings",
+  {
+    id: id(),
+    automationId: uuid().notNull().references(() => automations.id, { onDelete: "cascade" }),
+    key: text().notNull(),
+    title: text().notNull(),
+    /** Why nothing was started, when nothing was. */
+    problem: text(),
+    conversationId: uuid().references(() => conversations.id, { onDelete: "set null" }),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.automationId, t.key), index().on(t.automationId, t.at)],
+);
+
+/** A Linear team, Jira project or Trello list whose open issues a project reads. See lib/trackers. */
+export const trackers = pgTable(
+  "trackers",
+  {
+    id: id(),
+    projectId: uuid().notNull().references(() => projects.id, { onDelete: "cascade" }),
+    kind: text().$type<TrackerKind>().notNull(),
+    source: text().notNull(),
+    /** JSON with the credentials, encrypted with APP_ENCRYPTION_KEY. */
+    config: text().notNull(),
+    /** Whether Plenum comments on an issue when its task ends. */
+    comment: boolean().notNull().default(false),
+    lastSyncAt: timestamp({ withTimezone: true }),
+    lastError: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.projectId)],
+);
+
+/** An open issue as last read. Written by whoever may write in the tracker, so untrusted. */
+export const trackerIssues = pgTable(
+  "tracker_issues",
+  {
+    id: id(),
+    trackerId: uuid().notNull().references(() => trackers.id, { onDelete: "cascade" }),
+    externalId: text().notNull(),
+    ref: text().notNull(),
+    title: text().notNull(),
+    body: text().notNull().default(""),
+    url: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique().on(t.trackerId, t.externalId)],
 );
