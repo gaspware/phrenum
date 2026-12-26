@@ -1,5 +1,5 @@
 {
-  "id": "4fd33f59-bf3f-4a25-a159-ab9038db08ff",
+  "id": "29ab1930-ae3f-47f3-9c16-ae00efd23b5f",
   "prevId": "b76c3749-a10c-4af7-bb1f-7813c764ef14",
   "version": "7",
   "dialect": "postgresql",
@@ -3302,6 +3302,12 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
+        },
+        "reach": {
+          "name": "reach",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -3460,18 +3466,6 @@
         "coolify_app": {
           "name": "coolify_app",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "coolify_test_app": {
-          "name": "coolify_test_app",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "domain": {
-          "name": "domain",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -5271,19 +5265,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "test_dir": {
-          "name": "test_dir",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "tested_digest": {
-          "name": "tested_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "exclude": {
           "name": "exclude",
