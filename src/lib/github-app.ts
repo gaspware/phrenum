@@ -135,7 +135,7 @@ export async function api(path: string, token: string, init: { method?: string; 
     headers: {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,
-      "User-Agent": "Plenum",
+      "User-Agent": "Lungful",
     },
   });
   if (response.status === 401) throw new GitHubAuthError(msg("GitHub rejected the token"));
@@ -167,7 +167,7 @@ async function installationToken(installationId: number, repositoryId: number, p
 function appToken() {
   const { GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY } = process.env;
   if (!GITHUB_APP_ID || !GITHUB_APP_PRIVATE_KEY) {
-    throw new GitHubConfigError(msg("Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, then restart Plenum."));
+    throw new GitHubConfigError(msg("Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, then restart Lungful."));
   }
   return appJwt(GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY);
 }
@@ -203,7 +203,7 @@ export async function jobLog(repository: string, jobId: number, token: string) {
   // The redirect to the log's storage drops the Authorization header.
   const response = await fetch(`https://api.github.com/repos/${repository}/actions/jobs/${jobId}/logs`, {
     signal: AbortSignal.timeout(30_000),
-    headers: { Authorization: `Bearer ${token}`, "User-Agent": "Plenum" },
+    headers: { Authorization: `Bearer ${token}`, "User-Agent": "Lungful" },
   });
   return response.ok ? (await response.text()).slice(-6_000) : "";
 }

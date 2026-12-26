@@ -39,7 +39,7 @@ export function stopThread(conversationId: string, id: string) {
 const PREAMBLE = `
 set -eu
 g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c commit.gpgsign=false "$@"; }
-export GIT_AUTHOR_NAME=Plenum GIT_AUTHOR_EMAIL=plenum@localhost GIT_COMMITTER_NAME=Plenum GIT_COMMITTER_EMAIL=plenum@localhost
+export GIT_AUTHOR_NAME=Lungful GIT_AUTHOR_EMAIL=plenum@localhost GIT_COMMITTER_NAME=Lungful GIT_COMMITTER_EMAIL=plenum@localhost
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 # The tree of everything in a checkout, without touching its index.

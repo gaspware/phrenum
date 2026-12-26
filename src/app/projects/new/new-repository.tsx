@@ -92,13 +92,13 @@ export function NewRepository(
               <T k="Private" />
             </label>
             {claude && <KindPicker />}
-            <p className="text-muted-foreground text-sm"><T k="Starts with a README. Plenum works on a new branch; template files are added there, uncommitted, for you to review and publish." /></p>
+            <p className="text-muted-foreground text-sm"><T k="Starts with a README. Lungful works on a new branch; template files are added there, uncommitted, for you to review and publish." /></p>
             {error && <p role="alert" className="text-destructive text-sm break-words">{tr(error)}</p>}
             <Button type="submit" disabled={creating}>{creating ? <T k={"Creating…"} /> : <T k={"Create repository and project"} />}</Button>
           </>
         ) : (
           <div className="space-y-3 text-sm">
-            <p><T k="Plenum does not have permission to create repositories for {login} yet." v={{ login: owner.login }} /></p>
+            <p><T k="Lungful does not have permission to create repositories for {login} yet." v={{ login: owner.login }} /></p>
             <ol className="text-muted-foreground list-decimal space-y-1 pl-5">
               <li><T k="In the GitHub App’s settings, under Permissions → Repository permissions, set Repository creation to Read and write." /></li>
               <li><T k="Accept the new permission on the <0>installation for {login}</0>, then reload." v={{ login: owner.login }} c={[<a key="0" className="underline" href={owner.settingsUrl} target="_blank" rel="noreferrer" />]} /></li>

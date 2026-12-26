@@ -10,7 +10,7 @@ import { repairNotice, type Failure } from "@/lib/ci/notices";
 const POLL_MS = 10_000;
 
 const LABELS: Record<Failure["status"], string> = {
-  external: "not a Plenum commit",
+  external: "not a Lungful commit",
   pending: "repair waiting",
   repairing: "repairing",
   pushed: msg("fix pushed, waiting for CI"),

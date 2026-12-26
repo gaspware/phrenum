@@ -1,6 +1,6 @@
 /**
  * The agents' browser, for looking at the app they work on. It runs inside the task's sandbox
- * (sandbox/browser.mjs), so it has the sandbox's network limits and never holds a Plenum session.
+ * (sandbox/browser.mjs), so it has the sandbox's network limits and never holds a Lungful session.
  */
 import { eq } from "drizzle-orm";
 
@@ -90,7 +90,7 @@ async function ensureBrowser({ sandbox, workspace, signal }: BrowserContext) {
   const present = async () => (await sandbox.exec(workspace, ["test", "-f", BROWSER], { signal })).exitCode === 0;
   if (await present()) return;
   await sandbox.upgrade?.(workspace);
-  if (!(await present())) throw new Error(msg("The sandbox image has no browser yet. Plenum needs to be redeployed."));
+  if (!(await present())) throw new Error(msg("The sandbox image has no browser yet. Lungful needs to be redeployed."));
 }
 
 /** The address to open, after starting the app if nothing answers on its port. */

@@ -61,7 +61,7 @@ async function cloneMissing(db: Db, project: Project, checkouts: { id: string; b
   const { github: client, app } = withForge({ db, github, app: githubApp }, project.forge, project.userId);
   const userToken = await getUserToken(db, project.userId, client);
   const repository = (await app.listRepositories(userToken)).find((r) => r.fullName === project.repository);
-  if (!repository) throw new RunnerError(msg(`You or Plenum no longer have access to ${project.repository}.`));
+  if (!repository) throw new RunnerError(msg(`You or Lungful no longer have access to ${project.repository}.`));
   const token = await app.createCloneToken(repository.installationId, repository.id);
   try {
     for (const { id, branch } of checkouts) {

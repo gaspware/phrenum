@@ -1,8 +1,8 @@
-// Runs Plenum's sandboxes on this computer. It connects out to the Plenum server, so no port is
+// Runs Lungful's sandboxes on this computer. It connects out to the Lungful server, so no port is
 // opened here, and carries the server's Docker requests to a local copy of the Docker allowlist
 // (docker-proxy/proxy.mjs): the server can do what sandboxes need and nothing else.
 //
-// PLENUM_URL and PLENUM_RUNNER_TOKEN come from Plenum's settings.
+// PLENUM_URL and PLENUM_RUNNER_TOKEN come from Lungful's settings.
 import { connect } from "node:net";
 import { request } from "node:http";
 import { hostname } from "node:os";

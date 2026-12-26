@@ -8,7 +8,7 @@ export type ZipEntry = { name: string; data: Buffer };
 
 /** Entries larger than `maxEntry`, and those past `maxEntries` or `maxTotal`, are left out. */
 export function unzip(zip: Buffer, { maxEntry, maxTotal, maxEntries }: { maxEntry: number; maxTotal: number; maxEntries: number }) {
-  const bad = () => new ZipError(msg("That is not a ZIP file Plenum can read."));
+  const bad = () => new ZipError(msg("That is not a ZIP file Lungful can read."));
   // The end record is at the end, before a comment of at most 64 KB.
   const end = zip.lastIndexOf(Buffer.from("PK\x05\x06", "latin1"));
   if (end < 0 || end + 22 > zip.length) throw bad();

@@ -456,7 +456,7 @@ export function Alerts(props: Props) {
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const fix = async ({ id, name }: DependencyAlert) => {
-    if (!window.confirm(tr("Fix {name} in a new task? Plenum will push its branch and open a pull request.", { name: name }))) return;
+    if (!window.confirm(tr("Fix {name} in a new task? Lungful will push its branch and open a pull request.", { name: name }))) return;
     setBusy(id);
     setNotice("");
     const response = await fetch(scoped(`/api/projects/${props.projectId}/github`, props.scope), {

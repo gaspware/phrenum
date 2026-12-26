@@ -1,4 +1,4 @@
-/** What Plenum asks of each tracker: the open issues, and a comment on one. */
+/** What Lungful asks of each tracker: the open issues, and a comment on one. */
 import { guardedFetch } from "@/lib/agents/guarded-fetch";
 import { msg } from "@/lib/i18n";
 

@@ -83,7 +83,7 @@ type Props = {
   /** The project asks before new websites, and this user answers. */
   networkAsk: boolean;
   claudeChat: boolean;
-  /** Claude Code's terminal takes the chat's place, and Plenum's agents are hidden. */
+  /** Claude Code's terminal takes the chat's place, and Lungful's agents are hidden. */
   terminalProject: boolean;
   /** False for an editor of a shared project: publishing and settings are the owner's. */
   owner: boolean;
@@ -122,7 +122,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   const [planTarget, setPlanTarget] = useState<HTMLElement | null>(null);
   const [hasPlan, setHasPlan] = useState(false);
   const terminalInput = useRef<TerminalHandle>(null);
-  /** The chat column shows Claude Code instead of Plenum's own agents. */
+  /** The chat column shows Claude Code instead of Lungful's own agents. */
   const [claude, setClaude] = useState(false);
   const files = useFiles(projectId, scope, ready);
   const { listing, error } = files;
@@ -210,7 +210,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
     if (tabs.anyDirty && !window.confirm(tr("Unsaved changes stay in this window. Pop out anyway?"))) return;
     const url = scoped(`/projects/${projectId}/editor`, scope);
     const popup = window.open("", `plenum-editor:${projectId}:${scope}`, "popup,width=1200,height=800");
-    if (!popup) return window.alert(tr("Your browser blocked the window. Allow pop-ups for Plenum."));
+    if (!popup) return window.alert(tr("Your browser blocked the window. Allow pop-ups for Lungful."));
     if (popup.location.href === "about:blank") popup.location.href = url;
     popup.focus();
   }
@@ -585,7 +585,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
             <div className="flex gap-1" role="group" aria-label={tr("Who to chat with")}>
               {[false, true].map((kind) => (
                 <Button key={String(kind)} type="button" size="sm" variant={claude === kind ? "secondary" : "ghost"} aria-pressed={claude === kind} onClick={() => setClaude(kind)}>
-                  {kind ? <T k={"Chat with Claude Code"} /> : <T k={"Plenum"} />}
+                  {kind ? <T k={"Chat with Claude Code"} /> : <T k={"Lungful"} />}
                 </Button>
               ))}
             </div>

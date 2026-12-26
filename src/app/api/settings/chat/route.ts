@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   const row = await saveChannel(getDb(), user.id, kind, config, form.has("includeMessage"));
   try {
     if (kind === "telegram") await setTelegramWebhook(config, appUrl(`/api/chat/${row.id}`).href);
-    await sendMessage(kind, config, "Plenum will send its alerts here.");
+    await sendMessage(kind, config, "Lungful will send its alerts here.");
   } catch (error) {
     return back(`Saved, but the test message failed: ${(error as Error).message}`);
   }

@@ -1,4 +1,4 @@
-/** A user's task board: what is queued, in which order, and whether Plenum is working through it. */
+/** A user's task board: what is queued, in which order, and whether Lungful is working through it. */
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import type { Db } from "@/db";
@@ -44,7 +44,7 @@ export async function addTask(
     ? await db.select().from(projects).where(and(eq(projects.id, input.projectId), eq(projects.userId, userId)))
     : [];
   if (!project) throw new BoardError(msg("Choose one of your projects."));
-  if (project.kind === "terminal") throw new BoardError(msg("Plenum's agents do not run in a terminal project."));
+  if (project.kind === "terminal") throw new BoardError(msg("Lungful's agents do not run in a terminal project."));
   if ((await db.$count(boardTasks, queuedBy(userId))) >= MAX_QUEUED) {
     throw new BoardError(msg(`The queue holds ${MAX_QUEUED} tasks.`));
   }

@@ -39,7 +39,7 @@ export function Automations({ projectId, initial }: { projectId: string; initial
     <Card id="automations" className="scroll-mt-4 space-y-3 text-sm">
       <h2 className="text-base font-semibold"><T k="Automations" /></h2>
       <p className="text-muted-foreground">
-        <T k="When something happens, Plenum starts work on it by itself, within your budgets. It never pushes, and the emergency stop holds it." />
+        <T k="When something happens, Lungful starts work on it by itself, within your budgets. It never pushes, and the emergency stop holds it." />
       </p>
       {state.automations.length > 0 && (
         <ul className="space-y-2">

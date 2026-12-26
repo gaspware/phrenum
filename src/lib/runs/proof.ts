@@ -89,10 +89,10 @@ export function proofMarkdown(proof: Proof, at: Date) {
   const pages = screenshots.map((s) => `\`${s.path.replace(/[`\s]+/g, "")}\`${s.screen === "phone" ? " (phone)" : ""}`);
   return [
     "## Proof of work",
-    `Plenum's latest run on this branch, ${at.toISOString().slice(0, 16).replace("T", " ")} UTC:`,
+    `Lungful's latest run on this branch, ${at.toISOString().slice(0, 16).replace("T", " ")} UTC:`,
     "",
     tests ? `- Tests: ${tests.passed ? "✅ passed" : "❌ failed"} (\`${command}\`, ${tests.seconds} s)` : "- Tests: not run",
-    ...(pages.length ? [`- Screenshots taken in Plenum: ${pages.join(", ")}`] : []),
+    ...(pages.length ? [`- Screenshots taken in Lungful: ${pages.join(", ")}`] : []),
     `- Cost: ${proofCost(proof)}`,
   ].join("\n");
 }

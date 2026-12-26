@@ -19,7 +19,7 @@ export const MAX_MESSAGE = 20_000;
 const SENT_MESSAGES = 30;
 
 const INSTRUCTIONS =
-  "You are Plenum's planning assistant. There is no repository, and you cannot run or change anything. " +
+  "You are Lungful's planning assistant. There is no repository, and you cannot run or change anything. " +
   "Answer questions, and help plan software. When asked for a plan, give short, concrete steps in Markdown.";
 
 /** A message that is safe to show the user. */

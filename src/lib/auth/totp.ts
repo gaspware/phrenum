@@ -35,7 +35,7 @@ export function matchingStep(secret: string, code: string, lastStep: number | nu
 }
 
 export const otpauthUrl = (secret: string, account: string) =>
-  `otpauth://totp/Plenum:${encodeURIComponent(account)}?secret=${secret}&issuer=Plenum`;
+  `otpauth://totp/Lungful:${encodeURIComponent(account)}?secret=${secret}&issuer=Lungful`;
 
 export const hashCode = (code: string) =>
   createHash("sha256").update(code.toLowerCase().replace(/[^a-z0-9]/g, "")).digest("base64url");

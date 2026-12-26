@@ -48,7 +48,7 @@ services:
       # Live app preview: a second domain of this service, on port 3001.
       PREVIEW_URL: ${PREVIEW_URL:-}
       UPDATE_CHECK: ${UPDATE_CHECK:-}
-      # The Redeploy button on the Server page: Coolify's deploy webhook for Plenum, and an API token.
+      # The Redeploy button on the Server page: Coolify's deploy webhook for Lungful, and an API token.
       PLENUM_REDEPLOY_WEBHOOK: ${PLENUM_REDEPLOY_WEBHOOK:-}
       PLENUM_REDEPLOY_TOKEN: ${PLENUM_REDEPLOY_TOKEN:-}
       SMTP_URL: ${SMTP_URL:-}
@@ -78,7 +78,7 @@ services:
         condition: service_started
     networks: [default, database, docker]
 
-  # The only way out for projects that ask before new websites. Plenum attaches it to their networks.
+  # The only way out for projects that ask before new websites. Lungful attaches it to their networks.
   egress:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

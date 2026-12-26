@@ -1,5 +1,5 @@
 /**
- * Passes model requests to a Plenum page open on the user's PC, which calls the model server there.
+ * Passes model requests to a Lungful page open on the user's PC, which calls the model server there.
  * In memory: one app instance.
  */
 import { randomUUID } from "node:crypto";
@@ -25,7 +25,7 @@ const waiters = (shared.plenumRelayWaiters ??= new Set<() => void>());
 
 export class LocalUnavailableError extends Error {
   constructor() {
-    super("The model runs on your PC. Open Plenum there, with the model server running.");
+    super("The model runs on your PC. Open Lungful there, with the model server running.");
     this.name = "LocalUnavailableError";
   }
 }

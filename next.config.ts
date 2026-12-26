@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Loads optional native parts, so it cannot be bundled.
   serverExternalPackages: ["ssh2"],
-  // The preview shares a site with Plenum, so it must not be able to frame Plenum's pages.
+  // The preview shares a site with Lungful, so it must not be able to frame Lungful's pages.
   headers: async () => [
     { source: "/:path*", headers: [
       { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },

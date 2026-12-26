@@ -44,7 +44,7 @@ export function LocalModels() {
     <Card className="space-y-3">
       <h2 className="font-semibold"><T k="Models on this PC" /></h2>
       <p className="text-muted-foreground text-sm">
-        <T k="Use Ollama or LM Studio running on this computer. Keep a Plenum page open here: runs pause while it is closed, and scheduled tasks and runs started from GitHub need it open. Agents need a model that can call tools." />
+        <T k="Use Ollama or LM Studio running on this computer. Keep a Lungful page open here: runs pause while it is closed, and scheduled tasks and runs started from GitHub need it open. Agents need a model that can call tools." />
       </p>
       {on && (
         <p role="status" className="text-sm">

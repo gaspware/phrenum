@@ -1,6 +1,6 @@
 "use client";
 
-/** Under the message box: what Plenum will do with the message, and the way to change it. */
+/** Under the message box: what Lungful will do with the message, and the way to change it. */
 import type { Mode } from "@/lib/commands";
 import { msg } from "@/lib/i18n";
 import { T, useT } from "@/lib/i18n/client";
@@ -15,7 +15,7 @@ const OFFERED: Mode[] = ["implement", "plan", "ask", "debug"];
 
 export function StartMode({ mode, picked, auto, onChoose, onIdea }: {
   mode: Mode;
-  /** What Plenum picks for this message. */
+  /** What Lungful picks for this message. */
   picked: Mode;
   auto: boolean;
   onChoose: (mode: Mode | "") => void;
@@ -27,7 +27,7 @@ export function StartMode({ mode, picked, auto, onChoose, onIdea }: {
   return (
     <span className="mr-auto flex min-w-0 flex-wrap items-center gap-x-2">
       <select
-        aria-label={tr("How Plenum handles this message")} value={auto ? "" : mode}
+        aria-label={tr("How Lungful handles this message")} value={auto ? "" : mode}
         title={tr("/plan: {label}", { label: SHORTCUTS.planMode.label })}
         onChange={(e) => onChoose(e.target.value as Mode | "")}
         className="bg-background border-input h-8 rounded-md border px-2 text-xs"

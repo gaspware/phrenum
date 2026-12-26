@@ -12,7 +12,7 @@ import { deviceState, testAlert, turnOff, turnOn, type DeviceState } from "@/lib
 const STATES: Record<DeviceState, string> = {
   loading: msg("Checking this device…"),
   unsupported: msg("This browser cannot receive alerts. Try a current Chrome, Edge, Firefox or Safari over HTTPS."),
-  install: msg("On iPhone and iPad, first add Plenum to your Home Screen (Share, then Add to Home Screen) and open it from there."),
+  install: msg("On iPhone and iPad, first add Lungful to your Home Screen (Share, then Add to Home Screen) and open it from there."),
   blocked: msg("Notifications are blocked for this site. Allow them in your browser's site settings, then reload."),
   off: msg("Alerts are off on this device."),
   on: msg("Alerts are on for this device."),

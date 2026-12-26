@@ -9,7 +9,7 @@ export const IMAGE_PRESETS = [
   { label: "Ruby", image: "mcr.microsoft.com/devcontainers/ruby:3" },
 ];
 
-/** Not a Docker image: Plenum's own, built with the Android SDK, with more memory. See androidConfig. */
+/** Not a Docker image: Lungful's own, built with the Android SDK, with more memory. See androidConfig. */
 export const ANDROID_IMAGE = "android";
 
 export const ANDROID_NOTE =
@@ -71,7 +71,7 @@ export function imageProblem(reference: string, extra = ""): string | null {
   return allowed.some((name) => name === registry) ? null : `Images may come from: ${allowed.join(", ")}.`;
 }
 
-/** Tells Plenum's agents what runs beside the sandbox. */
+/** Tells Lungful's agents what runs beside the sandbox. */
 export function serviceNote(services: ServiceId[]) {
   if (!services.length) return undefined;
   return `This project has ${services.map((id) => SERVICES[id].label).join(", ")} running beside the sandbox, ` +
@@ -83,7 +83,7 @@ export const DOCKER_ENV = ["DOCKER_HOST=tcp://docker:2375"];
 export const DOCKER_NOTE = "A Docker daemon of this project's own runs beside the sandbox, and `docker` and `docker compose` use it. " +
   "Published ports are on the host `docker`, not on localhost. Bind mounts of paths under /workspace work.";
 
-/** The PHP versions in Plenum's own sandbox image. */
+/** The PHP versions in Lungful's own sandbox image. */
 export const PHP_VERSIONS = ["8.2", "8.3", "8.4", "8.5"];
 
 /** The versions a project's tests run on. None for an image of its own, which has only its own PHP. */

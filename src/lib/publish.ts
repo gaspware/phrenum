@@ -41,7 +41,7 @@ async function onGitHub<T>(
   try {
     const repository = (await listRepositories({ db, github, app }, project.userId))
       .find((r) => r.fullName === project.repository);
-    if (!repository) throw new ChangesError(msg(`You or Plenum no longer have access to ${project.repository}.`));
+    if (!repository) throw new ChangesError(msg(`You or Lungful no longer have access to ${project.repository}.`));
     return await task(repository, await getUserToken(db, project.userId, github));
   } catch (error) {
     if (error instanceof GitHubRequestError) throw new ChangesError(error.message);
@@ -169,7 +169,7 @@ export function startFresh(deps: PublishDeps, project: Project) {
   const { app } = withForge(deps, project.forge, project.userId);
   return onGitHub(deps, project, async (repository, userToken) => {
     if (project.workingBranch === repository.defaultBranch || project.workingBranch === project.baseBranch) {
-      throw new ChangesError(msg(`Plenum does not reset ${project.workingBranch}.`));
+      throw new ChangesError(msg(`Lungful does not reset ${project.workingBranch}.`));
     }
     const [pullRequest, remote] = await Promise.all([
       app.findPullRequest(userToken, project.repository, project.workingBranch),
@@ -229,7 +229,7 @@ export function pushBranch(deps: PublishDeps, project: Project, attempt = 0) {
   const { app } = withForge(deps, project.forge, project.userId);
   return onGitHub(deps, project, (repository) => {
     if (project.workingBranch === repository.defaultBranch) {
-      throw new ChangesError(msg(`Plenum does not push to ${repository.defaultBranch}, the default branch.`));
+      throw new ChangesError(msg(`Lungful does not push to ${repository.defaultBranch}, the default branch.`));
     }
     return onWorkingBranch(deps.sandbox, project, async () => {
       const head = await output(deps, project, "rev-parse", "HEAD");
@@ -256,11 +256,11 @@ export function pushBranch(deps: PublishDeps, project: Project, attempt = 0) {
   });
 }
 
-/** Git's refusal in plain words, where Plenum knows the cause. */
+/** Git's refusal in plain words, where Lungful knows the cause. */
 function pushProblem(message: string) {
   if (/without `?workflows?`? permission/i.test(message)) {
     return "GitHub refused the push because it changes a file in .github/workflows. " +
-      "Plenum has no permission for that, on purpose. Change workflow files on GitHub, or discard that part.";
+      "Lungful has no permission for that, on purpose. Change workflow files on GitHub, or discard that part.";
   }
   if (/non-fast-forward|fetch first|\[rejected\]/i.test(message)) {
     return "The remote has commits on this branch that this task does not have, so nothing was pushed.";

@@ -1,5 +1,5 @@
-// One message to Claude Code, run by Plenum's chat view: `node claude-chat.mjs <session or ""> <message>`.
-// Passes on Claude Code's stream-json lines, and asks Plenum about what it wants permission for.
+// One message to Claude Code, run by Lungful's chat view: `node claude-chat.mjs <session or ""> <message>`.
+// Passes on Claude Code's stream-json lines, and asks Lungful about what it wants permission for.
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

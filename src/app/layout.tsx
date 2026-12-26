@@ -10,7 +10,7 @@ import { ServiceWorker } from "@/components/service-worker";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Plenum", template: "%s · Plenum" },
+  title: { default: "Lungful", template: "%s · Lungful" },
   description: msg("A self-hosted coding agent by Gaspware"),
 };
 

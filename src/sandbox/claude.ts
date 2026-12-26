@@ -1,6 +1,6 @@
 /**
  * A terminal agent (Claude Code, Codex, ...) runs in a container of its own beside a checkout's
- * sandbox: the same image and files, plus the user's saved login for that agent only, which Plenum's
+ * sandbox: the same image and files, plus the user's saved login for that agent only, which Lungful's
  * agents never get near. Ids here are `<agent>:<checkout>`, so idle stopping and terminals keep them
  * apart from the sandboxes.
  */

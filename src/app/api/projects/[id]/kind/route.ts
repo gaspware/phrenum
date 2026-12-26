@@ -1,7 +1,7 @@
 import { KindError, setProjectKind } from "@/lib/projects/kind";
 import { ownProject } from "@/lib/runs/own-project";
 
-/** `{ kind }`: switches between a Plenum and a terminal project. */
+/** `{ kind }`: switches between a Lungful and a terminal project. */
 export async function POST(request: Request, { params }: RouteContext<"/api/projects/[id]/kind">) {
   const own = await ownProject((await params).id);
   if (!own) return new Response("Not found", { status: 404 });

@@ -42,7 +42,7 @@ export default async function Apps({ searchParams }: PageProps<"/apps">) {
   return (
     <>
       <AppHeader current="/" login={user.login} />
-      <Page title={tr("Apps")} intro={tr("Your live apps, checked every 5 minutes from this server. It can’t report that Plenum itself is down.")}>
+      <Page title={tr("Apps")} intro={tr("Your live apps, checked every 5 minutes from this server. It can’t report that Lungful itself is down.")}>
         <Tabs label={tr("Your work")} current="/apps" links={homeTabs(tr, inbox.length)} />
         {/* Only the one refusal the form can send back, not whatever a link says. */}
         {problem === BAD_ADDRESS && <Alert>{tr(BAD_ADDRESS)}</Alert>}

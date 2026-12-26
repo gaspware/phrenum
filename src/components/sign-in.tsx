@@ -50,7 +50,7 @@ const errors: Record<string, string> = {
 export async function SignIn({ error }: { error?: string }) {
   const tr = await getT();
   return (
-    <Centered title={tr("Plenum")} intro={tr("A self-hosted coding agent by Gaspware.")}>
+    <Centered title={tr("Lungful")} intro={tr("A self-hosted coding agent by Gaspware.")}>
       {error && errors[error] && <Alert>{tr(errors[error])}</Alert>}
       <Card className="space-y-4 p-5 sm:p-6">
       <div className="flex flex-col gap-2">

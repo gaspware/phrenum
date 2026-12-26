@@ -53,7 +53,7 @@ export const github: GitHubClient = {
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${accessToken}`,
-        "User-Agent": "Plenum",
+        "User-Agent": "Lungful",
       },
     });
     if (response.status === 401) throw new GitHubAuthError(msg("GitHub rejected the user token"));

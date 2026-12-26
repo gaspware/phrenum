@@ -58,7 +58,7 @@ export function IosBuilds({ projectId, scope, active }: { projectId: string; sco
         </p>
         {state && !state.ready && (
           <div className="flex flex-wrap items-center gap-3">
-            <span><T k="First, add the workflow file to your repository. Plenum is not allowed to." /></span>
+            <span><T k="First, add the workflow file to your repository. Lungful is not allowed to." /></span>
             <a className={link} href={state.addUrl} target="_blank" rel="noreferrer"><T k="Add it on GitHub" /></a>
             <Button type="button" size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(state.workflow)}>
               <T k="Copy the file" />
@@ -80,7 +80,7 @@ export function IosBuilds({ projectId, scope, active }: { projectId: string; sco
           <div className="text-muted-foreground mt-1 space-y-1">
             <p><T k="An Apple developer account, an app with your bundle ID in App Store Connect, and an App Store Connect API key with the Admin role." /></p>
             <p>
-              <T k="Add APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 as secrets on GitHub. Plenum never sees them." />{" "}
+              <T k="Add APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 as secrets on GitHub. Lungful never sees them." />{" "}
               {state && <a className={link} href={state.secretsUrl} target="_blank" rel="noreferrer"><T k="Open the secrets" /></a>}
             </p>
           </div>

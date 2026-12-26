@@ -20,7 +20,7 @@ export async function Members({ members, result }: { members: Member[]; result?:
     <Card className="space-y-2">
       <h2 id="members" className="scroll-mt-4 font-semibold"><T k="Member limits" /></h2>
       <p className="text-muted-foreground text-sm">
-        <T k="Blank means no limit. Budgets cover Plenum’s own agents in the member’s projects. Models without a price count only against tokens, and terminal agents are not counted." />
+        <T k="Blank means no limit. Budgets cover Lungful’s own agents in the member’s projects. Models without a price count only against tokens, and terminal agents are not counted." />
       </p>
       {result === "saved" && <p role="status" className="rounded-md border p-2 text-sm"><T k="Saved." /></p>}
       {result === "invalid" && <Alert><T k="Enter numbers of zero or more. Tokens and tasks must be whole numbers." /></Alert>}

@@ -1,5 +1,5 @@
 /**
- * What another app shared into the installed Plenum. The service worker (app/sw.js) keeps it in the
+ * What another app shared into the installed Lungful. The service worker (app/sw.js) keeps it in the
  * browser's cache until a project is chosen; the chat of that project then takes it into its composer.
  */
 export const SHARE_CACHE = "plenum-shared";

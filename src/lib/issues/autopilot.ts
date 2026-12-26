@@ -55,7 +55,7 @@ export function pushAfter(
       await recordAudit(db, project, "push", pushed.commit, "Pull request autopilot");
       await say(`Pushed ${pushed.commit}.`);
     } catch (error) {
-      if (!signal.aborted) await say("I could not push the changes. The task in Plenum says why.").catch(() => {});
+      if (!signal.aborted) await say("I could not push the changes. The task in Lungful says why.").catch(() => {});
       throw error;
     }
   };

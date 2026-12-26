@@ -1,4 +1,4 @@
-/** The public board of one app. It shows the ideas the owner has let through, and nothing else of Plenum. */
+/** The public board of one app. It shows the ideas the owner has let through, and nothing else of Lungful. */
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 

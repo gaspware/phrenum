@@ -33,7 +33,7 @@ export function Computer({ projectId, current, computers }: { projectId: string;
     <Card id="computer" className="scroll-mt-4 space-y-3 text-sm">
       <h2 className="text-base font-semibold"><T k="Runs on" /></h2>
       <select aria-label={tr("Runs on")} className={field} value={value} disabled={busy} onChange={(e) => void move(e.target.value)}>
-        <option value="">{tr("The Plenum server")}</option>
+        <option value="">{tr("The Lungful server")}</option>
         {current && !computers.some((c) => c.id === current) && <option value={current}>{tr("A removed computer")}</option>}
         {computers.map((c) => <option key={c.id} value={c.id} disabled={!c.online}>{c.name}{c.online ? "" : <T k={" (offline)"} />}</option>)}
       </select>

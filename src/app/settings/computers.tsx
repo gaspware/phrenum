@@ -44,7 +44,7 @@ export function Computers({ initial, origin, version }: { initial: Computer[]; o
     <Card id="computers" className="scroll-mt-4 space-y-3">
       <h2 className="font-semibold"><T k="Your computers" /></h2>
       <p className="text-muted-foreground text-sm">
-        <T k="Run a project’s sandboxes on your own PC or a second server. It connects out to Plenum and needs only Docker. Choose it in the project’s settings." />
+        <T k="Run a project’s sandboxes on your own PC or a second server. It connects out to Lungful and needs only Docker. Choose it in the project’s settings." />
       </p>
       <ul className="space-y-3 text-sm">
         {computers.map((computer) => (

@@ -1,13 +1,13 @@
 /**
- * The workflow the user adds to their repository; Plenum's GitHub App may not write workflow files.
+ * The workflow the user adds to their repository; Lungful's GitHub App may not write workflow files.
  * The job that runs the repository's code never sees the Apple key: a second machine signs and
  * uploads what it built. `§{` stands for `${`.
  */
 export const WORKFLOW_PATH = ".github/workflows/plenum-ios.yml";
 
-export const WORKFLOW = String.raw`# iPhone builds started from Plenum.
+export const WORKFLOW = String.raw`# iPhone builds started from Lungful.
 # TestFlight needs these repository secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8.
-name: Plenum iOS
+name: Lungful iOS
 on:
   push:
     branches: ["plenum-ios/**"]

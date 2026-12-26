@@ -109,7 +109,7 @@ const checkRun = (sha: string, conclusion = "failure", branch = BRANCH) => ({
 });
 const failures = () => db.select().from(schema.ciFailures);
 const head = () => git(work, "rev-parse", "HEAD");
-/** A commit Plenum pushed. */
+/** A commit Lungful pushed. */
 const agentCommit = async (attempt = 0) => {
   await db.insert(schema.agentCommits).values({ projectId, sha: head(), branch: BRANCH, attempt });
   return head();
@@ -161,7 +161,7 @@ describe("webhooks", () => {
     expect(await failures()).toMatchObject([{ sha, check: "test", status: "pending" }]);
   });
 
-  it("only shows failures on commits Plenum did not push, and ignores other branches", async () => {
+  it("only shows failures on commits Lungful did not push, and ignores other branches", async () => {
     expect((await deliver("check_run", checkRun(head()))).repair).not.toHaveBeenCalled();
     await deliver("check_run", checkRun("f".repeat(40), "failure", "main"));
     expect(await failures()).toMatchObject([{ sha: head(), status: "external" }]);

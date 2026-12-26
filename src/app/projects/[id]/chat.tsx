@@ -186,7 +186,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
 
   const stop = () => void fetch(scoped(`/api/projects/${projectId}/stop`, conversationId ?? ""), { method: "POST" });
   useShortcut("stop", () => running && stop());
-  // What the start box does with the draft: a typed command, else the mode chosen for it, else Plenum's pick.
+  // What the start box does with the draft: a typed command, else the mode chosen for it, else Lungful's pick.
   const typed = parseCommand(draft);
   const chosenKey = `${draftKey}:mode`;
   const chosen = useStored(chosenKey, "") as Mode | "";
@@ -194,7 +194,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
   // A message to a thread, or added to a run, is not guessed at: it would be queued instead of read at once.
   const picked = running || thread ? "implement" : guessMode(draft);
   const mode = typed.mode !== "implement" ? typed.mode : chosen || picked;
-  /** Undefined goes back to Plenum's pick. */
+  /** Undefined goes back to Lungful's pick. */
   function choose(next: Mode | "") {
     if (typed.mode !== "implement") setDraft(typed.text);
     setChosen(next);
@@ -446,9 +446,9 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
       >
         {!conversationId && (
           <li className="space-y-2 text-sm">
-            <p className="font-semibold"><T k="What should Plenum do?" /></p>
+            <p className="font-semibold"><T k="What should Lungful do?" /></p>
             <p className="text-muted-foreground">
-              <T k="Each task gets a branch and sandbox of its own, so you can start another while one runs. Describe a change, a bug or a question. Plenum picks how to handle it, and you can change that below the box." />
+              <T k="Each task gets a branch and sandbox of its own, so you can start another while one runs. Describe a change, a bug or a question. Lungful picks how to handle it, and you can change that below the box." />
             </p>
             <Button type="button" size="sm" className="h-auto w-full justify-start py-1.5 text-left whitespace-normal" onClick={startIdea}>
               <Lightbulb aria-hidden /><T k="Build a new app from an idea" />

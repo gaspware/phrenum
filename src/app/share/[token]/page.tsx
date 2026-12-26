@@ -16,7 +16,7 @@ export default async function SharedConversation({ params }: PageProps<"/share/[
   const share = await readShare(getDb(), (await params).token);
   if (!share) notFound();
   return (
-    <Page title={share.title} intro={tr("A read-only copy of a Plenum conversation.")}>
+    <Page title={share.title} intro={tr("A read-only copy of a Lungful conversation.")}>
       <Transcript events={share.events} />
     </Page>
   );

@@ -24,7 +24,7 @@ export async function forgeRequest(forge: OtherForge, path: string, token: strin
     signal: AbortSignal.timeout(10_000),
     headers: {
       Authorization: `Bearer ${token}`,
-      "User-Agent": "Plenum",
+      "User-Agent": "Lungful",
       ...(init.body && { "Content-Type": "application/json" }),
     },
   });

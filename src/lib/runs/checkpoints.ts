@@ -31,7 +31,7 @@ cp -p "$(git rev-parse --git-path index)" "$index"
 export GIT_INDEX_FILE="$index"
 g add -A
 tree=$(g write-tree)
-export GIT_AUTHOR_NAME=Plenum GIT_AUTHOR_EMAIL=plenum@localhost GIT_COMMITTER_NAME=Plenum GIT_COMMITTER_EMAIL=plenum@localhost
+export GIT_AUTHOR_NAME=Lungful GIT_AUTHOR_EMAIL=plenum@localhost GIT_COMMITTER_NAME=Lungful GIT_COMMITTER_EMAIL=plenum@localhost
 commit=$(g commit-tree "$tree" -m checkpoint)
 g update-ref "$1" "$commit"
 echo "$commit"

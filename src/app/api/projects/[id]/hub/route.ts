@@ -58,7 +58,7 @@ function plain(message: string, forge: string) {
   const reason = message.replace(/^\w+ request failed: \d+ /, "");
   if (/own pull request/i.test(reason)) return "GitHub does not let you review your own pull request.";
   if (/not accessible by integration/i.test(reason)) {
-    return "The Plenum GitHub App does not have permission for this. Check its permissions on GitHub.";
+    return "The Lungful GitHub App does not have permission for this. Check its permissions on GitHub.";
   }
   if (/head branch was modified/i.test(reason)) return "New commits arrived. Refresh, look at them, then merge.";
   return `${forge} refused: ${reason}`;

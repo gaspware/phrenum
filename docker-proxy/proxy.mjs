@@ -1,6 +1,6 @@
 // The only thing that holds the Docker socket. It lets the app do what sandboxes need and nothing
 // else: it reads every request body, so a compromised app cannot ask for a privileged container,
-// a host directory or a host namespace, or reach containers that are not Plenum's sandboxes.
+// a host directory or a host namespace, or reach containers that are not Lungful's sandboxes.
 import { createServer, request as httpRequest } from "node:http";
 
 const SOCKET = process.env.DOCKER_SOCKET || "/var/run/docker.sock";
@@ -31,7 +31,7 @@ const shape = (rules, required = []) => (value) =>
 // Docker reads "+0" and "-0" as root too.
 const notRoot = (value) => string(value) && !/^(root|[+-]?0*)(:|$)/i.test(value);
 
-/** Plenum's tools, copied by Docker from the sandbox image and shared by projects with an image of their own. */
+/** Lungful's tools, copied by Docker from the sandbox image and shared by projects with an image of their own. */
 const TOOLS = /^plenum-tools-(lib|bin)-[0-9a-f]{12}$/;
 
 const volumeFields = shape({
@@ -117,7 +117,7 @@ const ROUTES = [
   ["GET", /^\/images\/[a-zA-Z0-9_.\-/:@]+\/json$/, {}],
   // Pull only. `fromSrc`, which imports from any address, is not listed.
   ["POST", /^\/images\/create$/, { query: { fromImage: string, tag: string, platform: string }, required: ["fromImage"] }],
-  // Only Plenum's own images that have no tag and that no container uses.
+  // Only Lungful's own images that have no tag and that no container uses.
   ["POST", /^\/images\/prune$/, { query: { filters: (v) => v === '{"dangling":["true"],"label":["plenum.image=1"]}' }, required: ["filters"] }],
   ["POST", /^\/volumes\/create$/, { body: volume }],
   ["POST", /^\/networks\/create$/, { body: network }],
@@ -189,7 +189,7 @@ const forwarded = (body, upgrade) => ({
   ...(upgrade ? { connection: "Upgrade", upgrade: "tcp" } : {}),
 });
 
-const REFUSED = JSON.stringify({ message: "Plenum's Docker proxy does not allow this request." });
+const REFUSED = JSON.stringify({ message: "Lungful's Docker proxy does not allow this request." });
 const refuse = (request) => console.warn(`Refused: ${request.method} ${request.url.split("?")[0]}`);
 
 /** Reads the body of an upgrade request, which Node leaves on the socket. Returns it and what followed. */
