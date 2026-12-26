@@ -188,6 +188,10 @@ export const sftpTargets = pgTable("sftp_targets", {
   hostKey: text(),
   folder: text().notNull(),
   remoteDir: text().notNull(),
+  /** A second folder for the test version. Empty for none. */
+  testDir: text().notNull().default(""),
+  /** The files last uploaded to the test folder, as a digest. */
+  testedDigest: text(),
   /** Paths left out, one per line. */
   exclude: text().notNull().default(""),
 });
@@ -256,6 +260,10 @@ export const projects = pgTable("projects", {
   autopilot: boolean().notNull().default(false),
   /** The Coolify application the Deploy button deploys. */
   coolifyApp: text(),
+  /** The test version's Coolify application; `coolifyApp` is the live one. */
+  coolifyTestApp: text(),
+  /** The live version's own domain. `server` is where it should point; empty to work it out. */
+  domain: jsonb().$type<{ name: string; server: string }>(),
   /** The last run of the devcontainer.json setup commands. */
   devSetup: jsonb().$type<DevSetup>(),
   /** The sandbox's Docker image. Null for Plenum's own. */

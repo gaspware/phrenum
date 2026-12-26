@@ -1,5 +1,5 @@
 {
-  "id": "1b013c52-d138-41ff-9674-41b19efbf492",
+  "id": "53e4637e-5275-4e1f-8c02-34c06c5f3f71",
   "prevId": "29ab1930-ae3f-47f3-9c16-ae00efd23b5f",
   "version": "7",
   "dialect": "postgresql",
@@ -3421,13 +3421,6 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
-        "studio": {
-          "name": "studio",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
         "backup_models": {
           "name": "backup_models",
           "type": "jsonb",
@@ -3473,6 +3466,18 @@
         "coolify_app": {
           "name": "coolify_app",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "coolify_test_app": {
+          "name": "coolify_test_app",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "domain": {
+          "name": "domain",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -5272,6 +5277,19 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "test_dir": {
+          "name": "test_dir",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "tested_digest": {
+          "name": "tested_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "exclude": {
           "name": "exclude",
