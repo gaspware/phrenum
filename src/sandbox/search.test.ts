@@ -4,7 +4,7 @@ import { replaceInFiles, searchFiles, searchOptions } from "@/lib/files/search";
 
 import { Sandboxes } from "./index";
 
-const project = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const project = "e4d1b7a2-3c58-4b0f-a9e6-1d7c42f0b835";
 
 /** Needs Docker and the sandbox image; CI's compose job sets SANDBOX_IT. */
 describe.runIf(process.env.SANDBOX_IT)("search and replace", () => {
