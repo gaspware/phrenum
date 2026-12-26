@@ -39,6 +39,8 @@ export const users = pgTable("users", {
   stoppedAt: timestamp({ withTimezone: true }),
   /** The interface language. Null follows the browser. */
   locale: text(),
+  /** What this person pinned to the home screen besides projects: `task:<id>` and `app:<project id>`. */
+  homePins: jsonb().$type<string[]>(),
   passwordHash: text(),
   /** Encrypted. Asked for at sign-in once `totpEnabledAt` is set. */
   totpSecret: text(),
