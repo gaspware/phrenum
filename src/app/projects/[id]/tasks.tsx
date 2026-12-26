@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { T, useT } from "@/lib/i18n/client";
+import { PinButton } from "@/components/pin-button";
 import { Button } from "@/components/ui/button";
 import type { Task } from "@/lib/tasks";
 import { problem } from "@/lib/ui/problem";
@@ -116,6 +117,7 @@ export function TaskBar({ projectId, tasks, selected, onSelect, onDeleted, onRen
         </nav>
         <ChatSearch projectId={projectId} onSelect={onSelect} />
         {running > 1 && <span className="text-muted-foreground hidden shrink-0 text-xs sm:block"><T k="{running} running" v={{ running: running }} /></span>}
+        {task && <PinButton pin={`task:${task.id}`} />}
         {task && (
           <Button type="button" size="sm" variant="ghost" className="max-sm:w-8 max-sm:px-0" aria-label={tr("Rename this task")} title={tr("Rename this task")} onClick={() => void rename(task)}>
             <Pencil aria-hidden />
