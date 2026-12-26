@@ -168,9 +168,8 @@ async function readCapped(response: Response) {
   return Buffer.concat(chunks).subarray(0, MAX_BYTES).toString("utf8");
 }
 
-export async function webFetch(
-  address: string, start: number, mayReach: MayReach, signal: AbortSignal, request: Get = get,
-): Promise<Found> {
+/** A page or file as it came, after following redirects that are each checked. */
+export async function webRead(address: string, mayReach: MayReach, signal: AbortSignal, request: Get = get) {
   const timeout = AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]);
   let url = webUrl(address);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -196,12 +195,18 @@ export async function webFetch(
       await response.body?.cancel();
       throw new Error(response.ok ? `${url.href} is ${type.split(";")[0]}, not text.` : `${url.href} answered ${response.status}.`);
     }
-    const body = await readCapped(response);
-    const content = /html/i.test(type) ? htmlToText(body, url) : body;
-    const from = Math.max(0, Math.floor(start));
-    const end = from + PAGE_CHARS;
-    const more = content.length > end ? `\n\n[${content.length - end} more characters. Read on with start=${end}.]` : "";
-    return { sources: [url.href], output: `${url.href}\n\n${content.slice(from, end) || "(no more text)"}${more}` };
+    return { url, type, body: await readCapped(response) };
   }
   throw new Error(msg("Too many redirects."));
+}
+
+export async function webFetch(
+  address: string, start: number, mayReach: MayReach, signal: AbortSignal, request: Get = get,
+): Promise<Found> {
+  const { url, type, body } = await webRead(address, mayReach, signal, request);
+  const content = /html/i.test(type) ? htmlToText(body, url) : body;
+  const from = Math.max(0, Math.floor(start));
+  const end = from + PAGE_CHARS;
+  const more = content.length > end ? `\n\n[${content.length - end} more characters. Read on with start=${end}.]` : "";
+  return { sources: [url.href], output: `${url.href}\n\n${content.slice(from, end) || "(no more text)"}${more}` };
 }

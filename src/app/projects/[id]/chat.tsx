@@ -9,7 +9,7 @@ import { msg } from "@/lib/i18n";
 import { T, useT } from "@/lib/i18n/client";
 import { Display } from "@/components/display";
 import { Button } from "@/components/ui/button";
-import { ASK_AI, FILES_CHANGED, OPEN_CONVERSATION, PREFILL } from "@/lib/files/signals";
+import { ASK_AI, FILES_CHANGED, OPEN_CONVERSATION, PREFILL, START_IDEA } from "@/lib/files/signals";
 import type { Message, Partial, QueuedItem, StoredEvent } from "@/lib/runs/events";
 import type { Rewound } from "@/lib/runs/rewind";
 import { toolLabel } from "@/lib/ui/chat";
@@ -19,7 +19,7 @@ import { readStored, useStored, writeStored } from "@/lib/ui/stored";
 import { scoped } from "@/lib/ui/scope";
 import { takeShared } from "@/lib/share-target";
 import { parseCommand, withCommand, type Mode } from "@/lib/commands";
-import { guessMode } from "@/lib/start-box";
+import { describesApp, guessMode } from "@/lib/start-box";
 
 import { AttachButton, AttachmentTray, Thumbnail, useAttachments, useVision } from "./attachments";
 import { AlertPrompt } from "./alert-prompt";
@@ -188,6 +188,13 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
   useShortcut("planMode", () => choose(mode === "plan" ? "" : "plan"));
 
   const empty = !draft.trim() && !attachments.images.length;
+
+  /** Moves the description from the message box to the design tab. */
+  function startIdea() {
+    window.dispatchEvent(new CustomEvent(START_IDEA, { detail: typed.text }));
+    setDraft("");
+    setChosen("");
+  }
 
   function send(event: FormEvent) {
     event.preventDefault();
@@ -629,7 +636,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
         <AttachButton onPick={(files) => void attachments.add(files)} />
         <VoiceButton onText={(text) => setDraft(draft.trim() ? `${draft.trimEnd()} ${text}` : text)} onError={setError} />
         {thread ? <span className="mr-auto" /> : (
-          <StartMode mode={mode} picked={picked} auto={!chosen && typed.mode === "implement"} onChoose={choose} />
+          <StartMode mode={mode} picked={picked} auto={!chosen && typed.mode === "implement"} onChoose={choose} onIdea={!thread && !running && describesApp(typed.text) ? startIdea : undefined} />
         )}
         {running && !thread ? (
           // Together, so that they wrap as one row in a narrow panel.

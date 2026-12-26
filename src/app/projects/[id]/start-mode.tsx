@@ -13,12 +13,14 @@ const NAMES: Record<Mode, string> = {
 /** Suggest and playtest are only listed once their command is typed. */
 const OFFERED: Mode[] = ["implement", "plan", "ask", "debug"];
 
-export function StartMode({ mode, picked, auto, onChoose }: {
+export function StartMode({ mode, picked, auto, onChoose, onIdea }: {
   mode: Mode;
   /** What Plenum picks for this message. */
   picked: Mode;
   auto: boolean;
   onChoose: (mode: Mode | "") => void;
+  /** Set when the message describes a new app. */
+  onIdea?: () => void;
 }) {
   const tr = useT();
   const modes = OFFERED.includes(mode) ? OFFERED : [...OFFERED, mode];
@@ -33,6 +35,11 @@ export function StartMode({ mode, picked, auto, onChoose }: {
         <option value="">{tr("Auto: {mode}", { mode: tr(NAMES[picked]) })}</option>
         {modes.map((value) => <option key={value} value={value}>{tr(NAMES[value])}</option>)}
       </select>
+      {onIdea && (
+        <button type="button" onClick={onIdea} className="text-primary text-xs underline">
+          <T k="Start with questions and mockups" />
+        </button>
+      )}
       {mode !== "implement" && <span className="text-muted-foreground text-xs"><T k="Nothing gets changed" /></span>}
     </span>
   );

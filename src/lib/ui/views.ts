@@ -14,6 +14,7 @@ const any = (pattern: RegExp) => ({ paths }: Traits) => paths.some((path) => pat
 /** The tabs of a project's editor area. A new tab is a line here and its panel in the workspace. */
 export const VIEWS = [
   { id: "editor", label: msg("Editor") },
+  { id: "design", label: msg("design") },
   { id: "preview", label: msg("preview") },
   { id: "plan", label: msg("plan") },
   { id: "changes", label: msg("changes") },
