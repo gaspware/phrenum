@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Edit on the page** (Preview, Click to change): change an element’s text, colours and spacing and save them to the files, without a model.
+- **Record a bug** (chat): show the bug on your screen and say what is wrong; `/debug` gets timed pictures and your words.
+
 ## 1.2.0 (2026-12-26)
 
 - **Proton Lumo**: a model provider (Lumo API key) and, with `lumo` in `TERMINAL_AGENTS`, the Lumo Code terminal agent.
