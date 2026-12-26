@@ -7,11 +7,11 @@ import { T, useT } from "@/lib/i18n/client";
 import { Button } from "@/components/ui/button";
 import type { Task } from "@/lib/tasks";
 import { problem } from "@/lib/ui/problem";
-import { parseCommand } from "@/lib/commands";
+import type { Mode } from "@/lib/commands";
 
 /** In a new task: runs what is in the message box on two models. */
-export function CompareStart({ projectId, models, draft, onStarted }: {
-  projectId: string; models: string[]; draft: string; onStarted: (id: string) => void;
+export function CompareStart({ projectId, models, draft, mode, onStarted }: {
+  projectId: string; models: string[]; draft: string; mode: Mode; onStarted: (id: string) => void;
 }) {
   const tr = useT();
   const [chosen, setChosen] = useState([models[0] ?? "", models[1] ?? ""]);
@@ -21,10 +21,9 @@ export function CompareStart({ projectId, models, draft, onStarted }: {
   async function start() {
     setBusy(true);
     setError("");
-    const { mode, text } = parseCommand(draft);
     const response = await fetch(`/api/projects/${projectId}/compare`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ message: text, mode, models: chosen }),
+      body: JSON.stringify({ message: draft, mode, models: chosen }),
     }).catch(() => null);
     setBusy(false);
     if (!response?.ok) return setError(await problem(response, tr("Could not start the comparison")));
