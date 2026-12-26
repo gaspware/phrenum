@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Launch kit** (Ship, Launch): checks the live page for search and sharing previews, icons, robots, sitemap and a privacy page, and hands what is missing to an agent.
+- **Visitors**: cookie-free daily counts from your apps (add `data-visits` to the report script), with suggestions.
+- **Ideas**: a public board where your apps’ users suggest and vote, moderated by you; an idea can become a task.
 - **Goals** (project tab): set a goal, a budget and a deadline; agents work through it in steps, report after each, and stop to ask when stuck.
 - **Team** (project tab): see which agents are working, on what and at what cost, and redirect or stop any of them.
 - **Edit on the page** (Preview, Click to change): change an element’s text, colours and spacing and save them to the files, without a model.

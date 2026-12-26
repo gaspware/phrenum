@@ -5,7 +5,7 @@ import { T } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
 import { AppHeader } from "@/components/app-header";
 import { LocalTime } from "@/components/local-time";
-import { Alert, Card, field, Page } from "@/components/page";
+import { Alert, appTabs, Card, field, Page, Tabs } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { findOwnProject } from "@/lib/agents/project";
@@ -43,6 +43,7 @@ export default async function Reports({ params, searchParams }: PageProps<"/proj
         title={tr("{repository} reports", { repository: project.repository })} back={{ href: `/projects/${project.id}`, label: tr("Back to project") }}
         intro={tr("Errors from your live apps and bug reports from your testers.")}
       >
+        <Tabs label={tr("From your app")} current={`/projects/${project.id}/reports`} links={appTabs(tr, project.id)} />
         {typeof error === "string" && <Alert>{tr(error)}</Alert>}
         <section className="space-y-3">
           <h2 className="font-semibold"><T k="Reports" /></h2>

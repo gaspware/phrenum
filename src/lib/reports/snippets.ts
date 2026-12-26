@@ -39,6 +39,29 @@ export const WIDGET = String.raw`(() => {
   addEventListener("unhandledrejection", (e) => failed(String(e.reason && e.reason.message || e.reason), e.reason && e.reason.stack));
   window.plenumReport = (error) => failed(String(error && error.message || error), error && error.stack);
 
+  // Counts only: no cookie, nothing stored in the browser. Left out for those who ask not to be tracked.
+  if ("visits" in script.dataset && navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl) {
+    let last;
+    let from = document.referrer;
+    const view = () => {
+      if (location.pathname === last) return;
+      last = location.pathname;
+      let source = "";
+      try { source = from ? new URL(from).host : ""; } catch {}
+      fetch(to + "/visit", {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        keepalive: true,
+        body: JSON.stringify({ key, path: location.pathname, source, inside: source === location.host, width: screen.width }),
+      }).catch(() => {});
+      from = location.href;
+    };
+    const push = history.pushState;
+    history.pushState = function (...args) { push.apply(this, args); view(); };
+    addEventListener("popstate", view);
+    view();
+  }
+
   if (!("button" in script.dataset)) return;
   const jpeg = (source, width, height) => {
     const scale = Math.min(1, 1600 / Math.max(width, height));
