@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { changeRow, listDatabases, listTables, query, readTable } from "@/lib/database";
+import { changeRow, describeSchema, listDatabases, listTables, query, readTable } from "@/lib/database";
 import { QueryError } from "@/lib/database/sql";
 import { ownCheckout } from "@/lib/runs/own-project";
 import { Sandboxes } from "@/sandbox";
@@ -40,6 +40,7 @@ export function GET(request: Request, context: Context) {
   const name = search.get("table");
   return answer(request, context, (checkout) => {
     if (!database) return listDatabases(checkout);
+    if (search.has("design")) return describeSchema(checkout, database);
     if (!name) return listTables(checkout, database);
     return readTable(checkout, database, { schema: search.get("schema") ?? undefined, name }, Number(search.get("offset")));
   });

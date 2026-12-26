@@ -49,7 +49,9 @@ import type { AgentId } from "@/lib/terminal/agents";
 import { AddonsPanel } from "./addons";
 import { AssetsPanel } from "./assets";
 import { ClaudeChat } from "./claude-chat";
+import { ApiTester } from "./api-tester";
 import { DatabasePanel } from "./database";
+import { TranslatePanel } from "./translate";
 import { DesignPanel } from "./design";
 import { NetworkRequests } from "./network-requests";
 import { OutputsPanel } from "./outputs";
@@ -488,7 +490,13 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
               {ready ? <Changes key={scope} projectId={projectId} scope={scope} active={shown === "changes"} reviewable={!terminalProject} /> : <NoCheckout />}
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "database" && "hidden")}>
-              {ready ? <DatabasePanel key={scope} projectId={projectId} scope={scope} active={shown === "database"} /> : <NoCheckout />}
+              {ready ? <DatabasePanel key={scope} projectId={projectId} scope={scope} active={shown === "database"} chat={!terminalProject} /> : <NoCheckout />}
+            </div>
+            <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "api" && "hidden")}>
+              {ready ? <ApiTester key={scope} projectId={projectId} scope={scope} active={shown === "api"} /> : <NoCheckout />}
+            </div>
+            <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "languages" && "hidden")}>
+              {ready ? <TranslatePanel key={scope} projectId={projectId} scope={scope} active={shown === "languages"} chat={!terminalProject} /> : <NoCheckout />}
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "outputs" && "hidden")}>
               {ready ? <OutputsPanel key={scope} projectId={projectId} scope={scope} active={shown === "outputs"} /> : <NoCheckout />}

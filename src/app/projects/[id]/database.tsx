@@ -9,6 +9,8 @@ import type { Cell, Result, Table, Values } from "@/lib/database/sql";
 import { problem } from "@/lib/ui/problem";
 import { scoped } from "@/lib/ui/scope";
 
+import { DataDesigner } from "./data-designer";
+
 const select = "bg-background min-w-0 rounded-md border p-1";
 const label = (cell: Cell) => (cell === null ? "NULL" : typeof cell === "object" ? cell.cut : String(cell));
 
@@ -50,7 +52,7 @@ function Grid({ columns, rows, onCell, onDelete }: {
 /** A value being typed, or a new row. An empty field of a new row is left to the database. */
 type Editing = { row: number; column: number; value: string; isNull: boolean } | { added: Record<string, string> };
 
-export function DatabasePanel({ projectId, scope, active }: { projectId: string; scope: string; active: boolean }) {
+function DataViewer({ projectId, scope, active }: { projectId: string; scope: string; active: boolean }) {
   const tr = useT();
   const url = scoped(`/api/projects/${projectId}/database`, scope);
   const [databases, setDatabases] = useState<Database[]>();
@@ -222,6 +224,20 @@ export function DatabasePanel({ projectId, scope, active }: { projectId: string;
       {result && (result.columns.length
         ? <Grid columns={result.columns} rows={result.rows} />
         : <p role="status" className="text-muted-foreground"><T k="Done.{a0}" v={{ a0: result.changes !== undefined && tr(" {changes} rows changed.", { changes: result.changes }) }} /></p>)}
+    </div>
+  );
+}
+
+export function DatabasePanel(props: { projectId: string; scope: string; active: boolean; chat: boolean }) {
+  const [designing, setDesigning] = useState(false);
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <Button type="button" size="sm" variant={designing ? "outline" : "secondary"} aria-pressed={!designing} onClick={() => setDesigning(false)}><T k="Data" /></Button>
+        <Button type="button" size="sm" variant={designing ? "secondary" : "outline"} aria-pressed={designing} onClick={() => setDesigning(true)}><T k="Design tables" /></Button>
+      </div>
+      <div className={designing ? "hidden" : undefined}><DataViewer {...props} /></div>
+      {designing && <DataDesigner {...props} />}
     </div>
   );
 }
