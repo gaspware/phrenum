@@ -153,7 +153,7 @@ async function SignedIn({ user }: { user: User }) {
                 <T k="Connect a code host. For GitHub, install your app on the repositories Plenum may use." />
                 {user.role === "owner" && <> <Link className="underline" href="/setup"><T k="Open the setup guide." /></Link></>}
               </li>
-              <li><T k="Create a project from one of them." /></li>
+              <li><T k="Create a project from one of them, or from a new empty one. Then describe the app you want in its chat." /></li>
             </ol>
             <Button asChild><Link href="/projects/new"><T k="Create your first project" /></Link></Button>
           </Card>

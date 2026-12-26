@@ -1,6 +1,6 @@
 "use client";
 
-import { Square } from "lucide-react";
+import { Lightbulb, Square } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -450,6 +450,9 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
             <p className="text-muted-foreground">
               <T k="Each task gets a branch and sandbox of its own, so you can start another while one runs. Describe a change, a bug or a question. Plenum picks how to handle it, and you can change that below the box." />
             </p>
+            <Button type="button" size="sm" className="h-auto w-full justify-start py-1.5 text-left whitespace-normal" onClick={startIdea}>
+              <Lightbulb aria-hidden /><T k="Build a new app from an idea" />
+            </Button>
             {EXAMPLES.map((example) => (
               <Button
                 key={example} type="button" variant="outline" size="sm"

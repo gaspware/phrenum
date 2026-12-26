@@ -13,6 +13,6 @@ export const VIEW_TIPS: Partial<Record<ViewId, string>> = {
   database: msg("Browse the tables of the project's database without leaving the task."),
   outputs: msg("Files your project builds, such as apps and notebooks, ready to download."),
   addons: msg("Add sign-in, payments and more: pick a service, enter its keys, then ask for it to be built in."),
-  github: msg("Start tasks from issues, and publish your work as a pull request."),
+  github: msg("Start tasks from pull requests and issues. To publish your own work, press Ship."),
   ship: msg("Commit, pull request, release and deploy, one step after the other."),
 };

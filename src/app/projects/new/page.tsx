@@ -78,7 +78,7 @@ export default async function NewProject({ searchParams }: PageProps<"/projects/
   try {
     if (!other) installUrl = `https://github.com/apps/${await githubApp.appSlug()}/installations/new`;
   } catch (e) {
-    if (e instanceof GitHubConfigError) message = e.message;
+    if (e instanceof GitHubConfigError) message = tr(e.message);
   }
   // An email account with no code host yet: say what to do, not which GitHub variables are missing.
   const noHost = forge === "github" && user.githubId === null;

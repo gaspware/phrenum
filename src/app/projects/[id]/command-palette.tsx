@@ -23,7 +23,7 @@ export function CommandPalette() {
   return (
     <>
       <Button type="button" variant="ghost" size="sm" title={tr("Commands ({label})", { label: SHORTCUTS.commands.label })} onClick={show}>
-        <CommandIcon aria-hidden /><span className="lg:sr-only"><T k="Commands" /></span>
+        <CommandIcon aria-hidden /><span><T k="Commands" /></span>
       </Button>
       {/* In the body: narrow screens hide the header menu that holds the button. */}
       {commands && createPortal(
