@@ -43,6 +43,7 @@ import { ShortcutsHelp } from "./shortcuts-help";
 import { TaskBar, useTasks } from "./tasks";
 import type { AgentId } from "@/lib/terminal/agents";
 
+import { AddonsPanel } from "./addons";
 import { AssetsPanel } from "./assets";
 import { ClaudeChat } from "./claude-chat";
 import { DatabasePanel } from "./database";
@@ -446,6 +447,9 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "outputs" && "hidden")}>
               {ready ? <OutputsPanel key={scope} projectId={projectId} scope={scope} active={shown === "outputs"} /> : <NoCheckout />}
+            </div>
+            <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "addons" && "hidden")}>
+              {shown === "addons" && <AddonsPanel projectId={projectId} owner={owner} chat={!terminalProject} />}
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "guide" && "hidden")}>
               {/* Needs no checkout: it is read from what search has indexed. */}
