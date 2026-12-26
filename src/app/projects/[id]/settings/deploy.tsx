@@ -6,7 +6,7 @@ import { msg } from "@/lib/i18n";
 import { T, useT } from "@/lib/i18n/client";
 import { Button } from "@/components/ui/button";
 import type { App, Deployment } from "@/lib/deploy/coolify";
-import { ENVIRONMENTS, rollbackTargets, testedCommit, type Environment } from "@/lib/deploy/environments";
+import { ENVIRONMENTS, rollbackTargets, testedCommit, type Environment } from "@/lib/deploy/versions";
 import { problem } from "@/lib/ui/problem";
 
 type Running = { app: App; deployments: Deployment[] };
