@@ -504,6 +504,8 @@ export const projectVariables = pgTable(
     value: text().notNull(),
     /** A secret is never shown again, and is removed from everything sent to a model. */
     secret: boolean().notNull(),
+    /** A key agents never get: "held" stays out of every sandbox, "preview" only the preview gets. Null: everyone. */
+    reach: text().$type<"held" | "preview">(),
   },
   (t) => [unique().on(t.projectId, t.name)],
 );

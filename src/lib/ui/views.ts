@@ -29,6 +29,11 @@ export const VIEWS = [
     // Apps, games, hardware and notebooks: what gets built into a file to take away.
     fits: any(/\.(ipynb|ino|kt|swift|csproj|apk|aab|hex|uf2)$|(^|\/)(outputs|dist|release)\/|(^|\/)(platformio\.ini|CMakeLists\.txt|Makefile|Cargo\.toml|go\.mod|pyproject\.toml|build\.gradle(\.kts)?|pubspec\.yaml|eas\.json|tauri\.conf\.json|capacitor\.config\.\w+|project\.godot)$/),
   },
+  {
+    id: "addons", label: msg("add-ons"),
+    // Apps with a server or a page: what can take sign-in, payments and the like.
+    fits: any(/\.(html|php|astro|svelte|vue|tsx|jsx)$|(^|\/)(package\.json|composer\.json|requirements\.txt|pyproject\.toml|manage\.py|Gemfile|go\.mod|pubspec\.yaml)$/),
+  },
   { id: "guide", label: msg("guide") },
   {
     id: "assets", label: msg("assets"),
