@@ -19,6 +19,8 @@ import { SHORTCUTS, useShortcut } from "@/lib/ui/shortcuts";
 import { scoped } from "@/lib/ui/scope";
 import { readStored, useStored, writeStored } from "@/lib/ui/stored";
 import { rememberVibe } from "@/lib/ui/vibe";
+import { VIEW_TIPS } from "@/lib/ui/tips";
+import { Tip } from "@/components/tip";
 import { VIEWS, viewFits, type ViewId } from "@/lib/ui/views";
 import { cn } from "@/lib/utils";
 
@@ -438,6 +440,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
                 </select>
               )}
             </div>
+            {VIEW_TIPS[shown] && <Tip key={shown} id={`view:${shown}`} className="m-2 mb-0">{tr(VIEW_TIPS[shown]!)}</Tip>}
             <div className={cn("min-h-0 flex-1 flex-col gap-2 p-2", shown === "editor" ? "flex" : "hidden")}>
               <div className="flex gap-2">
                 {recent.length > 0 && (
