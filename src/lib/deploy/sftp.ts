@@ -26,8 +26,8 @@ export async function getTarget(db: Db, projectId: string): Promise<Target | nul
 }
 
 /** Without the login, which is never sent back. */
-export const publicTarget = ({ host, port, username, auth, hostKey, folder, remoteDir, exclude }: Target) =>
-  ({ host, port, username, auth, hostKey, folder, remoteDir, exclude });
+export const publicTarget = ({ host, port, username, auth, hostKey, folder, remoteDir, testDir, exclude }: Target) =>
+  ({ host, port, username, auth, hostKey, folder, remoteDir, testDir, exclude });
 
 export type PublicTarget = ReturnType<typeof publicTarget>;
 
@@ -47,6 +47,8 @@ export async function saveTarget(db: Db, projectId: string, input: TargetInput) 
     ...target, projectId,
     secret: secret ? encrypt(JSON.stringify(login), purpose(projectId)) : old!.secret,
     hostKey: same ? old.hostKey : null,
+    // What is on the test folder is no longer known.
+    testedDigest: null,
   };
   await db.insert(sftpTargets).values(values).onConflictDoUpdate({ target: sftpTargets.projectId, set: values });
 }
@@ -155,6 +157,13 @@ export const digest = (target: Target, files: LocalFile[]) =>
   createHash("sha256")
     .update(JSON.stringify([target.host, target.port, target.username, target.remoteDir, files.map((f) => [f.path, f.sha])]))
     .digest("hex");
+
+/** The files alone, wherever they go: the same on test and live. */
+export const contentDigest = (files: LocalFile[]) =>
+  createHash("sha256").update(JSON.stringify(files.map((f) => [f.path, f.sha]))).digest("hex");
+
+export const setTested = (db: Db, projectId: string, testedDigest: string | null) =>
+  db.update(sftpTargets).set({ testedDigest }).where(eq(sftpTargets.projectId, projectId));
 
 /** What an upload would do. Changes nothing on the server. */
 export async function preview(target: Target, files: LocalFile[]) {

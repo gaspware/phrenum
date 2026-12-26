@@ -34,6 +34,8 @@ export const VIEWS = [
     fits: any(/\.(gd|tscn|unity|uproject|tmx|glb|gltf|fbx|blend)$|(^|\/)(project\.godot|conf\.lua)$|(^|\/)(sprites|spritesheets|tilemaps)\//i),
   },
   { id: "github", label: msg("github") },
+  /** Opened by the header's Ship button, not from the row of tabs. */
+  { id: "ship", label: msg("Ship") },
   { id: "ci", label: msg("CI"), fits: any(/^\.(github|gitea|forgejo)\/workflows\/|^\.gitlab-ci\.yml$/) },
 ] as const satisfies readonly View[];
 
