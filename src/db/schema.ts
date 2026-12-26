@@ -39,6 +39,8 @@ export const users = pgTable("users", {
   stoppedAt: timestamp({ withTimezone: true }),
   /** The interface language. Null follows the browser. */
   locale: text(),
+  /** What this person pinned to the home screen besides projects: `task:<id>` and `app:<project id>`. */
+  homePins: jsonb().$type<string[]>(),
   passwordHash: text(),
   /** Encrypted. Asked for at sign-in once `totpEnabledAt` is set. */
   totpSecret: text(),
@@ -280,6 +282,8 @@ export const projects = pgTable("projects", {
   /** Checks run on the project's pull requests; all off by default. */
   qualityChecks: jsonb().$type<QualityChecks>().notNull().default({}),
     /** What a task that changes files must meet. */
+    /** Ids of the best practice packs that are on. See lib/packs. */
+    practicePacks: jsonb().$type<string[]>().notNull().default([]),
     doneRules: jsonb().$type<DoneRules>().notNull().default({}),
   /** The computer the sandboxes run on. Null for the Plenum server. */
   runnerId: uuid().references(() => runners.id, { onDelete: "set null" }),
@@ -870,6 +874,23 @@ export const skills = pgTable(
     createdAt: createdAt(),
   },
   (t) => [unique().on(t.userId, t.name)],
+);
+
+/** A user's documents, links and notes for all their projects. See lib/library. */
+export const libraryItems = pgTable(
+  "library_items",
+  {
+    id: id(),
+    userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    /** Set for a link: where its text was read from. */
+    url: text(),
+    content: text().notNull(),
+    /** Also used in projects shared with others, whose members see what agents read. */
+    forShared: boolean().notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [unique().on(t.userId, t.title)],
 );
 
 /** People the owner shared a project with. The owner has no row. */

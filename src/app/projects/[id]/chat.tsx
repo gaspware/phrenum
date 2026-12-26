@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { msg } from "@/lib/i18n";
 import { T, useT } from "@/lib/i18n/client";
 import { Display } from "@/components/display";
+import { Tip } from "@/components/tip";
 import { Button } from "@/components/ui/button";
 import { ASK_AI, FILES_CHANGED, OPEN_CONVERSATION, PREFILL, START_IDEA } from "@/lib/files/signals";
 import type { Message, Partial, QueuedItem, StoredEvent } from "@/lib/runs/events";
@@ -34,6 +35,7 @@ import { Queue } from "./queue";
 import { useSavedPrompts } from "./saved-prompts";
 import { RecordBug } from "./record-bug";
 import { StartMode } from "./start-mode";
+import { Talk } from "./talk";
 import { VoiceButton } from "./voice";
 import { RunChanges, useUndo } from "./run-changes";
 import { ThreadHeader, threadOf, threadsOf, ThreadRow } from "./threads";
@@ -164,6 +166,16 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
   useEffect(() => {
     if (changed) window.dispatchEvent(new Event(FILES_CHANGED));
   }, [changed]);
+
+  // What talking reads aloud once a run has ended.
+  const ended = events.findLast((e) => e.type === "status" && e.status !== "running");
+  const answer = events.findLast((e) => e.type === "text" && !threadOf(e) && e.id > (lastUser?.id ?? 0));
+  const reply = ended && !running && ended.id > (lastUser?.id ?? 0) ? {
+    id: ended.id,
+    text: openPlan ? tr("A plan is ready for you to look at.")
+      : ended.type === "status" && ended.status === "failed" ? tr("Run failed.")
+      : answer?.type === "text" ? answer.text : "",
+  } : undefined;
 
   const hasPlan = Boolean(openPlan);
   useEffect(() => onPlanChange(hasPlan), [hasPlan, onPlanChange]);
@@ -570,6 +582,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
           <T k="No models available. <0>Add a model key</0> to run agents." c={[<Link key="0" className="underline" href="/settings" />]} />
         </p>
       )}
+      {running && !thread && <Tip id="chat:running"><T k="While agents work, what you send is read at their next step. Queue holds it until the run is over." /></Tip>}
       {openPlan && (
         <Button type="button" variant="outline" onClick={onShowPlan}><T k="Review plan" /></Button>
       )}
@@ -637,6 +650,12 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
         <MentionButton onClick={mentions.start} />
         <AttachButton onPick={(files) => void attachments.add(files)} />
         <VoiceButton onText={(text) => setDraft(draft.trim() ? `${draft.trimEnd()} ${text}` : text)} onError={setError} />
+        {!thread && (
+          <Talk
+            projectId={projectId} lastEvent={events.at(-1)?.id ?? 0} reply={reply} onError={setError} onStop={stop}
+            onSend={(text) => start(text, running ? "implement" : guessMode(text), {}, running ? "steer" : undefined)}
+          />
+        )}
         {!thread && (
           <RecordBug
             room={MAX_IMAGES - attachments.images.length} onError={setError}

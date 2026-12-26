@@ -7,6 +7,7 @@ import { getT } from "@/lib/i18n/server";
 import { AppHeader } from "@/components/app-header";
 import { Alert, Card, field, OWNER_PAGES, Page, Tabs } from "@/components/page";
 import { SettingsSections } from "@/components/settings-sections";
+import { ShowTipsAgain } from "@/components/tip";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { countModels, discoverModels } from "@/lib/agents/discovery";
@@ -31,6 +32,7 @@ import { Coolify } from "./coolify";
 import { SoundKey } from "./sound-key";
 import { Forges } from "./forges";
 import { Language } from "./language";
+import { Library } from "./library";
 import { ProviderCheck } from "./check";
 import { LocalModels } from "./local-models";
 import { Prompts } from "./prompts";
@@ -47,7 +49,7 @@ export default async function AccountSettings({ searchParams }: PageProps<"/sett
   const tr = await getT();
   const user = await getCurrentUser();
   if (!user) redirect("/");
-  const { check, saved, removed, error, alerts, claude, prompt, skill, agent, connected, failed, chat, coolify, rules } = await searchParams;
+  const { check, saved, removed, error, alerts, claude, prompt, skill, agent, connected, failed, chat, coolify, rules, library } = await searchParams;
   const providers = await discoverModels(getDb(), user.id, { refresh: check !== undefined });
   const total = countModels(providers);
   const endpoint = await getCredential(getDb(), user.id, "openai-compatible");
@@ -74,7 +76,7 @@ export default async function AccountSettings({ searchParams }: PageProps<"/sett
         )}
         <SettingsSections
           label={tr("Sections")}
-          groups={[["models", tr("Models")], ["account", tr("Account")], ["connections", tr("Connections")], ["agents", tr("Prompts and agents")], ["alerts", tr("Alerts")]]}
+          groups={[["models", tr("Models")], ["account", tr("Account")], ["connections", tr("Connections")], ["agents", tr("Prompts and agents")], ["library", tr("Library")], ["alerts", tr("Alerts")]]}
         >
         <div id="models" data-group="models" className="scroll-mt-32 space-y-3">
           {providers.filter((p) => !isLocalProvider(p.provider)).map(({ provider, source, result }) => (
@@ -170,6 +172,10 @@ export default async function AccountSettings({ searchParams }: PageProps<"/sett
             <Button asChild size="sm" variant="outline"><a href="/settings/security"><T k="Passwords, passkeys, two-factor" /></a></Button>
           </Card>
           <Language chosen={user.locale} />
+          <Card className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold"><T k="Tips" /></h2>
+            <ShowTipsAgain />
+          </Card>
           <Computers initial={await listRunners(getDb(), user.id)} origin={appUrl("").toString().replace(/\/$/, "")} version={VERSION} />
           <ApiTokens initial={await listApiTokens(getDb(), user.id)} origin={appUrl("").toString().replace(/\/$/, "")} />
         </div>
@@ -183,6 +189,9 @@ export default async function AccountSettings({ searchParams }: PageProps<"/sett
           <Prompts userId={user.id} result={typeof prompt === "string" ? prompt : undefined} />
           <Skills userId={user.id} result={typeof skill === "string" ? skill : undefined} />
           <CustomAgents userId={user.id} result={typeof agent === "string" ? agent : undefined} />
+        </div>
+        <div id="library" data-group="library" className="scroll-mt-32 space-y-6">
+          <Library userId={user.id} result={typeof library === "string" ? library : undefined} />
         </div>
         <div id="alerts" data-group="alerts" className="scroll-mt-32 space-y-6">
           <Alerts userId={user.id} result={typeof alerts === "string" ? alerts : undefined} />

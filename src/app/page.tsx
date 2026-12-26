@@ -8,6 +8,7 @@ import { getT } from "@/lib/i18n/server";
 import { AppHeader } from "@/components/app-header";
 import { Alert, Card, homeTabs, Page, Tabs } from "@/components/page";
 import { Centered, SignIn } from "@/components/sign-in";
+import { Tip } from "@/components/tip";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { githubTokens } from "@/db/schema";
@@ -15,6 +16,7 @@ import { countModels, discoverModels } from "@/lib/agents/discovery";
 import { PROBLEMS, PROVIDER_INFO } from "@/lib/agents/providers";
 import { findOwner, pendingRequests, type User } from "@/lib/auth/access";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { listPinned } from "@/lib/home";
 import { listInbox } from "@/lib/inbox";
 import { missingSignInConfig } from "@/lib/config";
 import { FORGE_NAMES, type ForgeId } from "@/lib/forges/config";
@@ -23,6 +25,7 @@ import { NEEDS, projectStatuses } from "@/lib/projects/status";
 import { listSharedProjects } from "@/lib/projects/sharing";
 import { availableUpdate } from "@/lib/updates";
 
+import { Pinned } from "./pinned";
 import { ProjectList } from "./project-list";
 
 export const dynamic = "force-dynamic";
@@ -73,7 +76,9 @@ async function SignedIn({ user }: { user: User }) {
     listProjects(db, user.id), discoverModels(db, user.id), projectStatuses(db, user.id),
     user.role === "owner" ? availableUpdate() : null,
   ]);
-  const [shared, inbox] = await Promise.all([listSharedProjects(db, user.id), listInbox(db, user.id)]);
+  const [shared, inbox, pinned] = await Promise.all([
+    listSharedProjects(db, user.id), listInbox(db, user.id), listPinned(db, user.id),
+  ]);
   const problems = providers.flatMap(({ provider, result }) =>
     !result.ok && result.reason !== "no-key" ? [`${PROVIDER_INFO[provider].label}: ${PROBLEMS[result.reason]}`] : [],
   );
@@ -132,6 +137,10 @@ async function SignedIn({ user }: { user: User }) {
               ))}
             </ul>
           </Card>
+        )}
+        <Pinned {...pinned} />
+        {projects.length > 0 && !pinned.tasks.length && !pinned.apps.length && (
+          <Tip id="home"><T k="Pin what you use most: a project with the pin on its card, a task with the pin above its chat, an app on the Apps page." /></Tip>
         )}
         {projects.length === 0 ? (
           <Card className="space-y-3">
