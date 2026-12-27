@@ -31,7 +31,7 @@ export async function AppHeader({ current, login }: { current?: (typeof LINKS)[n
         <div className="mx-auto flex w-full max-w-4xl items-center gap-4 px-4 py-2.5 sm:px-6">
           <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
             <Logo className="h-4" />
-            <T k="Lungful" />
+            <T k="Phrenum" />
           </Link>
           <nav aria-label={tr("Main")} className="flex gap-1 max-sm:hidden"><Links current={current} /></nav>
           <div className="ml-auto flex items-center gap-1 text-sm">

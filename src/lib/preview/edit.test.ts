@@ -12,7 +12,7 @@ describe("editing on the page", () => {
   it("writes only what changed", () => {
     const changed = changedStyles({ color: "#000000", margin: "0px" }, { color: "#ff0000", margin: "0px" });
     expect(appendRule("a {}\n", cssRule("#title", changed))).toBe(
-      "a {}\n\n/* Edited in the Lungful preview */\n#title {\n  color: #ff0000 !important;\n}\n",
+      "a {}\n\n/* Edited in the Phrenum preview */\n#title {\n  color: #ff0000 !important;\n}\n",
     );
   });
 

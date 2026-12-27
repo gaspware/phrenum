@@ -1,7 +1,7 @@
 /**
- * Added to previewed HTML pages: tells Lungful the current path, obeys back, forward and reload, and lets
+ * Added to previewed HTML pages: tells Phrenum the current path, obeys back, forward and reload, and lets
  * the user click an element to ask for a change. The app's own code shares this page and can forge any
- * of it, so Lungful treats what arrives as text to show the user, never as a command.
+ * of it, so Phrenum treats what arrives as text to show the user, never as a command.
  */
 export const bridgeScript = (appOrigin: string) => `(() => {
   if (window.parent === window) return;

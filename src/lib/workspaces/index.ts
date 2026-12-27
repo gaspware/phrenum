@@ -107,11 +107,11 @@ async function clone(db: Db, checkout: Checkout, deps: CloneDeps) {
   const run = deps.clone ?? cloneRepository;
   const userToken = await getUserToken(db, checkout.userId, client);
   const repository = (await app.listRepositories(userToken)).find((r) => r.fullName === checkout.repository);
-  if (!repository) throw new Error(msg(`You or Lungful no longer have access to ${checkout.repository}.`));
+  if (!repository) throw new Error(msg(`You or Phrenum no longer have access to ${checkout.repository}.`));
   const token = await app.createCloneToken(repository.installationId, repository.id);
   const done = markBusy(row.id);
   try {
-    // A project made from an existing branch builds on it; one with a branch of Lungful's starts from the base.
+    // A project made from an existing branch builds on it; one with a branch of Phrenum's starts from the base.
     const home = checkout.homeBranch && checkout.homeBranch !== ownBranch(checkout.id) ? checkout.homeBranch : null;
     const from = row.startFrom ?? home ?? checkout.baseBranch;
     const request = { projectId: row.id, url: cloneUrl(checkout.forge, checkout.repository), workingBranch: row.branch, token };

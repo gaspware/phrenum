@@ -14,7 +14,7 @@ vi.stubEnv("APP_ENCRYPTION_KEY", "k".repeat(32));
 const projectId = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
 describe("preview rules", () => {
-  it("requires a hostname other than Lungful's", () => {
+  it("requires a hostname other than Phrenum's", () => {
     const APP_URL = "https://plenum.test";
     expect(previewConfig({ APP_URL })).toHaveProperty("problem");
     expect(previewConfig({ APP_URL, PREVIEW_URL: "https://plenum.test:3001" })).toHaveProperty("problem");

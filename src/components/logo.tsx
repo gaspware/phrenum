@@ -1,4 +1,4 @@
-/** The Lungful mark: an assembly seated around the orchestrator. The centre takes the text colour. */
+/** The Phrenum mark: an assembly seated around the orchestrator. The centre takes the text colour. */
 export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 22 100 59" className={className} aria-hidden="true">

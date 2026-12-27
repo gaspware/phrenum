@@ -27,7 +27,7 @@ async function load(db: Db, projectId: string) {
     ({ name, reach, secret: secret || reach !== null, value: decrypt(value, purpose(projectId, name)) }));
 }
 
-/** One value, for Lungful's own use of it. Never to be sent to the browser or a model. */
+/** One value, for Phrenum's own use of it. Never to be sent to the browser or a model. */
 export async function readVariable(db: Db, projectId: string, name: string) {
   return (await load(db, projectId)).find((v) => v.name === name)?.value;
 }

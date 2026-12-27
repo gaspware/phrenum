@@ -1,6 +1,6 @@
 /**
  * Starts schedules when they are due. Each run gets a new branch from the base branch in its own
- * checkout; with the schedule's permission, Lungful then commits, pushes it and opens a pull request.
+ * checkout; with the schedule's permission, Phrenum then commits, pushes it and opens a pull request.
  */
 import { randomUUID } from "node:crypto";
 
@@ -146,7 +146,7 @@ async function openEarlier(deps: ScheduleDeps, { scheduleId, projectId }: Schedu
 
 function message({ name, prompt, openPullRequest }: Schedule) {
   const after = openPullRequest
-    ? "Lungful commits your changes, pushes them and opens a pull request when you finish."
+    ? "Phrenum commits your changes, pushes them and opens a pull request when you finish."
     : "Your changes stay uncommitted for the user to review.";
   return `${prompt}\n\nThis is the scheduled run “${name}”, so nobody is watching to answer questions. ` +
     `Do not commit or push. ${after} If there is nothing to do, change nothing.`;
@@ -256,7 +256,7 @@ export async function commitAndOpen(
   await recordAudit(db, checkout, "push", `${pushed.commit} to ${checkout.workingBranch} by ${label}`, label);
   const quoted = prompt.split("\n").map((line) => `> ${line}`).join("\n");
   const { pullRequest } = await openPullRequest(
-    deps, checkout, title, `Opened by the Lungful ${label}.\n\n**Task**\n\n${quoted}${note ? `\n\n${note}` : ""}`,
+    deps, checkout, title, `Opened by the Phrenum ${label}.\n\n**Task**\n\n${quoted}${note ? `\n\n${note}` : ""}`,
   );
   await recordAudit(db, checkout, "pull_request", `${pullRequest} by ${label}`, label);
   await opened(pullRequest);

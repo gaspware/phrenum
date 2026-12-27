@@ -1,6 +1,6 @@
 /**
  * The terminal agents a server can offer beside its shell. Each is its vendor's published package,
- * unmodified: the user signs in to it themselves, and Lungful never reads what it stores.
+ * unmodified: the user signs in to it themselves, and Phrenum never reads what it stores.
  */
 export const AGENTS = {
   claude: {

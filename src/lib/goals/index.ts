@@ -68,7 +68,7 @@ async function clean(db: Db, projectId: string, text: string) {
 }
 
 export async function createGoal(db: Db, project: Project, objective: string, limits: GoalLimits, openPullRequest: boolean) {
-  if (project.kind === "terminal") throw new GoalError(msg("Lungful's agents do not run in a terminal project."));
+  if (project.kind === "terminal") throw new GoalError(msg("Phrenum's agents do not run in a terminal project."));
   if (!objective.trim() || objective.length > MAX_OBJECTIVE) {
     throw new GoalError(msg(`Describe the goal, in up to ${MAX_OBJECTIVE} characters.`));
   }

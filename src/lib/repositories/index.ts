@@ -38,7 +38,7 @@ export async function findProjectRepository(db: Db, projectId: string, dir: stri
   return row;
 }
 
-/** What this user can reach on the project's forge, through Lungful's installation. */
+/** What this user can reach on the project's forge, through Phrenum's installation. */
 async function reachable(db: Db, project: Project, userId: string, deps: RepositoryDeps) {
   const { github: client, app } = withForge(
     { db, github: deps.github ?? github, app: deps.app ?? githubApp }, project.forge, userId,
@@ -88,7 +88,7 @@ export async function requireRepositories(
 /** The owner's action. The list of repositories is the access check: the browser's id is not trusted. */
 export async function addRepository(db: Db, project: Project, repositoryId: number, deps: RepositoryDeps = {}) {
   const found = (await reachable(db, project, project.userId, deps)).find((r) => r.id === repositoryId);
-  if (!found) throw new ChangesError(msg("You or Lungful do not have access to that repository."));
+  if (!found) throw new ChangesError(msg("You or Phrenum do not have access to that repository."));
   const extra = await listProjectRepositories(db, project.id);
   if (found.fullName === project.repository || extra.some((r) => r.repository === found.fullName)) {
     throw new ChangesError(msg("The project already has that repository."));
@@ -158,7 +158,7 @@ async function cloneMissing(db: Db, checkout: Checkout, id: string, extra: Repos
     for (const row of extra) {
       if (cloned.has(`${id}:${row.id}`)) continue;
       const repository = found.find((r) => r.fullName === row.repository);
-      if (!repository) throw new ChangesError(msg(`You or Lungful no longer have access to ${row.repository}.`));
+      if (!repository) throw new ChangesError(msg(`You or Phrenum no longer have access to ${row.repository}.`));
       const token = await app.createCloneToken(repository.installationId, repository.id);
       try {
         const result = await withWriteLock(id, () => (deps.git ?? runGit)({

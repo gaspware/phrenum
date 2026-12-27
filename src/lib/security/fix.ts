@@ -1,5 +1,5 @@
 /**
- * Fixes a dependency alert in its own task and checkout. When the agents succeed, Lungful commits,
+ * Fixes a dependency alert in its own task and checkout. When the agents succeed, Phrenum commits,
  * pushes the task's branch and opens a pull request.
  */
 import { randomUUID } from "node:crypto";
@@ -33,7 +33,7 @@ export async function startFix(deps: ScheduleDeps & { db: Db }, project: Project
     const pushed = await pushBranch(deps, checkout);
     await recordAudit(db, checkout, "push", `${pushed.commit} to ${checkout.workingBranch} by a dependency fix`, "a dependency fix");
     const links = alert.advisories.map((a) => `- ${a.url}`).join("\n");
-    const { pullRequest } = await openPullRequest(deps, checkout, title, `Opened by Lungful to fix:\n\n${links}`);
+    const { pullRequest } = await openPullRequest(deps, checkout, title, `Opened by Phrenum to fix:\n\n${links}`);
     await recordAudit(db, checkout, "pull_request", pullRequest, "a dependency fix");
   };
 
@@ -42,7 +42,7 @@ export async function startFix(deps: ScheduleDeps & { db: Db }, project: Project
       { db, sandbox, client: deps.client, cloneDeps: deps.cloneDeps, unattended: true, after: publish },
       {
         projectId: project.id, userId: project.userId, conversationId: conversation.id, actor: "Dependency fix",
-        message: `${fixMessage(alert)}\n\nDo not commit or push. Lungful commits your changes and opens a pull request when you finish.`,
+        message: `${fixMessage(alert)}\n\nDo not commit or push. Phrenum commits your changes and opens a pull request when you finish.`,
       },
     );
   } catch (error) {

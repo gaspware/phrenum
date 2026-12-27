@@ -21,7 +21,7 @@ export function forgeClient(forge: OtherForge): ForgeClient {
     const path = forge === "gitlab" ? "/oauth/token" : "/login/oauth/access_token";
     const response = await fetch(`${url}${path}`, {
       method: "POST",
-      headers: { Accept: "application/json", "User-Agent": "Lungful" },
+      headers: { Accept: "application/json", "User-Agent": "Phrenum" },
       signal: AbortSignal.timeout(10_000),
       body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, ...params }),
     });

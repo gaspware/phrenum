@@ -10,13 +10,13 @@ export const emailConfigured = () => Boolean(process.env.SMTP_URL && process.env
 export const isEmail = (value: string) => value.length <= 254 && /^[^\s@<>,;:"]+@[^\s@<>,;:"]+$/.test(value);
 
 export const sendEmail = (to: string, { title, body, url }: Payload, locale: Locale = "en") => send(to, `${title}: ${body}`,
-  `${title}: ${body}\n\n${url}\n\n${translate(locale, "Change these emails in Lungful under Settings, Alerts.")}\n`);
+  `${title}: ${body}\n\n${url}\n\n${translate(locale, "Change these emails in Phrenum under Settings, Alerts.")}\n`);
 
-export const sendReset = (to: string, url: string, locale: Locale = "en") => send(to, translate(locale, "Reset your Lungful password"),
+export const sendReset = (to: string, url: string, locale: Locale = "en") => send(to, translate(locale, "Reset your Phrenum password"),
   `${translate(locale, "Set a new password with this link. It works once, for one hour.")}\n\n${url}\n\n${translate(locale, "If you did not ask for it, ignore this email.")}\n`);
 
-export const sendConfirmation = (to: string, url: string, locale: Locale = "en") => send(to, translate(locale, "Confirm your Lungful email"),
-  `${translate(locale, "Sign in to Lungful, then open this link to confirm the address. It works for one day.")}\n\n${url}\n\n${translate(locale, "If you have no Lungful account, ignore this email.")}\n`);
+export const sendConfirmation = (to: string, url: string, locale: Locale = "en") => send(to, translate(locale, "Confirm your Phrenum email"),
+  `${translate(locale, "Sign in to Phrenum, then open this link to confirm the address. It works for one day.")}\n\n${url}\n\n${translate(locale, "If you have no Phrenum account, ignore this email.")}\n`);
 
 async function send(to: string, subject: string, text: string) {
   try {

@@ -19,7 +19,7 @@ export function Receive({ projects }: { projects: { id: string; repository: stri
   if (!shared) {
     return (
       <p className="text-sm">
-        <T k="Nothing is waiting. With Lungful installed on your phone, choose Share on a screenshot or link and pick Lungful." />
+        <T k="Nothing is waiting. With Phrenum installed on your phone, choose Share on a screenshot or link and pick Phrenum." />
       </p>
     );
   }

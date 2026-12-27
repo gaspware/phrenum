@@ -20,7 +20,7 @@ let userId: string, projectId: string;
 
 beforeAll(async () => {
   vi.stubEnv("APP_ENCRYPTION_KEY", "k".repeat(32));
-  vi.stubEnv("APP_URL", "https://lungful.example.com");
+  vi.stubEnv("APP_URL", "https://phrenum.example.com");
   await migrate(db, { migrationsFolder: "drizzle" });
   userId = (await db.insert(schema.users).values({ githubId: 1, login: "ada" }).returning())[0].id;
   projectId = (await db.insert(schema.projects)
@@ -41,7 +41,7 @@ describe("sendAlert", () => {
     await sendAlert(db, { projectId, conversationId: "c1", alert: "plan" }, send);
     expect(send.push).toHaveBeenCalledWith(expect.anything(), {
       title: "Plan ready for your review", body: "ada/app", tag: "c1",
-      url: `https://lungful.example.com/projects/${projectId}?conversation=c1`,
+      url: `https://phrenum.example.com/projects/${projectId}?conversation=c1`,
     });
   });
 
@@ -88,7 +88,7 @@ describe("devices", () => {
 });
 
 describe("push", () => {
-  const payload = { title: "Run finished", body: "ada/app", url: "https://lungful.example.com/", tag: "t" };
+  const payload = { title: "Run finished", body: "ada/app", url: "https://phrenum.example.com/", tag: "t" };
 
   it("derives the same server key every time", () => {
     expect(vapidKeys()).toEqual(vapidKeys());

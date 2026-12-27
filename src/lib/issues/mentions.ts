@@ -1,6 +1,6 @@
 /**
- * A mention of the app in a comment starts a run, for authors who may use Lungful and write the repository.
- * With autopilot, a review of Lungful's own pull request needs no mention, only write access.
+ * A mention of the app in a comment starts a run, for authors who may use Phrenum and write the repository.
+ * With autopilot, a review of Phrenum's own pull request needs no mention, only write access.
  */
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 
@@ -69,7 +69,7 @@ export async function handleMention(event: string, data: unknown, deps?: Mention
   if (submitted && (!review?.body || !["changes_requested", "commented"].includes(review.state))) return null;
   const number = (issue ?? pull_request)?.number;
   const written = submitted ? review : comment;
-  // Bots are ignored, so that Lungful cannot answer itself.
+  // Bots are ignored, so that Phrenum cannot answer itself.
   if (action !== (submitted ? "submitted" : "created") || !repository || !installation || !number
     || written?.user?.type !== "User") return null;
   return answerMention({
@@ -82,7 +82,7 @@ export async function handleMention(event: string, data: unknown, deps?: Mention
   }, deps);
 }
 
-/** The Lungful user behind the comment: who signs in with GitHub, or who connected that account. */
+/** The Phrenum user behind the comment: who signs in with GitHub, or who connected that account. */
 async function authorOf(db: Db, { forge, author }: Mention) {
   if (!isOtherForge(forge)) return (await db.select().from(users).where(eq(users.githubId, author.id)))[0];
   const [found] = await db.select({ user: users }).from(forgeAccounts)
@@ -104,7 +104,7 @@ async function projectFor(db: Db, userId: string, { repository, forge }: Mention
   return shared?.project;
 }
 
-/** Whether Lungful pushed this branch for the project. */
+/** Whether Phrenum pushed this branch for the project. */
 async function ownsBranch(db: Db, project: typeof projects.$inferSelect, branch: string) {
   const [pushed] = await db.select().from(agentCommits)
     .where(and(eq(agentCommits.projectId, project.id), eq(agentCommits.branch, branch))).limit(1);
@@ -161,7 +161,7 @@ export async function answerMention(mention: Mention, deps: MentionDeps = { db: 
   const candidates = !mentioned && mention.review && isPull ? await autopilotProjects(db, mention) : [];
   if (!mentioned && candidates.length === 0) return null;
 
-  // Without a mention the owner's account is used: the reviewer needs no Lungful account.
+  // Without a mention the owner's account is used: the reviewer needs no Phrenum account.
   const app = appFor(mentioned ? user!.id : candidates[0].userId);
   const token = await app.createIssueToken(installationId, repositoryId);
   try {
@@ -170,13 +170,13 @@ export async function answerMention(mention: Mention, deps: MentionDeps = { db: 
 
     let project = mentioned ? await projectFor(db, user!.id, mention) : undefined;
     if (mentioned && !project) {
-      await reply(`Create a Lungful project for this repository first: ${appUrl("/").href}`);
+      await reply(`Create a Phrenum project for this repository first: ${appUrl("/").href}`);
       return null;
     }
 
     const pull = isPull ? await app.getPull(token, repository, number) : undefined;
     if (pull?.fork) {
-      if (mentioned) await reply("I did not start: this pull request comes from a fork, and Lungful only works on branches of this repository.");
+      if (mentioned) await reply("I did not start: this pull request comes from a fork, and Phrenum only works on branches of this repository.");
       return null;
     }
     if (!project) {
@@ -186,7 +186,7 @@ export async function answerMention(mention: Mention, deps: MentionDeps = { db: 
       if (!project || !(await mayRunFor(db, project.userId, allowedLogins()))) return null;
     }
     if (project.kind === "terminal") {
-      if (mentioned) await reply("I did not start: this is a terminal project, where Lungful's agents do not run.");
+      if (mentioned) await reply("I did not start: this is a terminal project, where Phrenum's agents do not run.");
       return null;
     }
     const autopilot = Boolean(pull) && project.autopilot && (await ownsBranch(db, project, pull!.branch));
@@ -218,7 +218,7 @@ export async function answerMention(mention: Mention, deps: MentionDeps = { db: 
       if (autopilot) context.comments = await fromWriters(app, token, repository, context.comments);
       const ask = autopilot
         ? "Do what the comments above ask, as far as it is a change to this pull request. " +
-          "Do not commit or push; Lungful does that when you finish."
+          "Do not commit or push; Phrenum does that when you finish."
         : "Do what this comment asks.";
       const conversationId = await queueRun(
         db, projectId, issueTitle(context), `${issueContext(repository, context, forge)}\n\n${said}\n\n${ask}`,

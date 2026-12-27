@@ -6,5 +6,5 @@ import { setupCode } from "./accounts";
 
 export async function logSetupCode() {
   if (missingSignInConfig().length > 0 || (await findOwner(getDb()))) return;
-  console.log(`Lungful has no owner yet. Open ${process.env.APP_URL}/setup. Setup code: ${setupCode()}`);
+  console.log(`Phrenum has no owner yet. Open ${process.env.APP_URL}/setup. Setup code: ${setupCode()}`);
 }

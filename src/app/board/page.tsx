@@ -45,7 +45,7 @@ export default async function TaskBoard({ searchParams }: PageProps<"/board">) {
   return (
     <>
       <AppHeader current="/" login={user.login} />
-      <Page title={tr("Task board")} intro={tr("Queue up work. Lungful takes the tasks from the top, each on its own branch, within your budgets.")}>
+      <Page title={tr("Task board")} intro={tr("Queue up work. Phrenum takes the tasks from the top, each on its own branch, within your budgets.")}>
         <Tabs label={tr("Your work")} current="/board" links={homeTabs(tr, inbox.length)} />
         {typeof error === "string" && <Alert>{tr(error)}</Alert>}
         {board.reason && <Alert><T k="The queue is paused. {reason}" v={{ reason: board.reason }} /></Alert>}
@@ -53,7 +53,7 @@ export default async function TaskBoard({ searchParams }: PageProps<"/board">) {
         <Card className="space-y-3">
           <p role="status" className="text-sm">
             {!board.running ? <T k={"The queue is off."} /> : board.startsAt && board.startsAt > new Date()
-              ? <><T k="Starts <0/>." c={[<LocalTime key="0" iso={board.startsAt.toISOString()} />]} /></> : <T k={"Lungful is working through the queue."} />}
+              ? <><T k="Starts <0/>." c={[<LocalTime key="0" iso={board.startsAt.toISOString()} />]} /></> : <T k={"Phrenum is working through the queue."} />}
           </p>
           <div className="flex flex-wrap items-end gap-3">
             {board.running ? <Action action="pause"><T k="Pause" /></Action> : <Action action="start"><T k="Start now" /></Action>}

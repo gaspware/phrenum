@@ -21,7 +21,7 @@ type Env = Record<string, string | undefined>;
 export type Probes = {
   env: Env;
   sandboxes: Pick<Sandboxes, "checkFirewall">;
-  /** Whether Lungful answers at its own public address. */
+  /** Whether Phrenum answers at its own public address. */
   reach: (url: URL) => Promise<boolean>;
   /** Whether the preview server answers here. */
   preview: () => Promise<boolean>;
@@ -33,7 +33,7 @@ const probes = (): Probes => ({
   sandboxes: new Sandboxes(),
   reach: async (url) => (await fetch(url, { signal: AbortSignal.timeout(5_000) })).ok,
   preview: () => new Promise((resolve) => {
-    // Any answer will do: without a link from Lungful it refuses.
+    // Any answer will do: without a link from Phrenum it refuses.
     const request = get({ host: "127.0.0.1", port: PREVIEW_PORT, timeout: 5_000 }, (response) => {
       response.resume();
       resolve(true);
@@ -56,7 +56,7 @@ export function selfChecks(db: Db, { env, sandboxes, reach, preview, github }: P
         ["GITEA_CLIENT_ID", "GITEA_CLIENT_SECRET"]].some((names) => names.every((name) => env[name]));
       if (!oauth && !owner) return warning(msg("No sign-in provider is set up, and the owner has no password."));
       const reached = await reach(new URL("/api/health", env.APP_URL)).catch(() => false);
-      return reached ? ok(msg("Set up, and Lungful answers at its address."))
+      return reached ? ok(msg("Set up, and Phrenum answers at its address."))
         : warning(msg("Set up, but the server could not reach its own APP_URL. Check that you can sign in."));
     }),
     sandboxCheck(sandboxes),

@@ -59,7 +59,7 @@ export function findRoutes(files: Record<string, string>): Route[] {
 
 export const TESTS_FILE = "tests/api-tests.json";
 export const RUNNER_FILE = "tests/api.test.mjs";
-/** Runs the saved tests without Lungful. */
+/** Runs the saved tests without Phrenum. */
 export const RUNNER = `// Run with: BASE_URL=http://localhost:3000 node --test tests/api.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

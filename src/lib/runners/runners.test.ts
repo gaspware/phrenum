@@ -11,7 +11,7 @@ import { connect, dockerHostOf, type Frame } from "./hub";
 describe("narrow", () => {
   const list = (filters?: object) => `/containers/json${filters ? `?filters=${encodeURIComponent(JSON.stringify(filters))}` : ""}`;
 
-  it("keeps the server from seeing what is not Lungful's", () => {
+  it("keeps the server from seeing what is not Phrenum's", () => {
     expect(narrow("GET", "/system/df", "")).toBeNull();
     expect(narrow("GET", list(), "")).toBeNull();
     expect(narrow("GET", list({ label: ["com.example"] }), "")).toBeNull();

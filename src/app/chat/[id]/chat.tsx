@@ -59,7 +59,7 @@ export function Chat({ id, initial }: { id: string; initial: QuickMessage[] }) {
     <div className="space-y-4">
       {messages.map((message, i) => (
         <div key={i} className={message.role === "user" ? "bg-muted ml-8 rounded-lg p-3 text-sm" : "text-sm"}>
-          <span className="sr-only">{message.role === "user" ? <T k={"You"} /> : <T k={"Lungful"} />}: </span>
+          <span className="sr-only">{message.role === "user" ? <T k={"You"} /> : <T k={"Phrenum"} />}: </span>
           <MessageText text={message.content} />
         </div>
       ))}

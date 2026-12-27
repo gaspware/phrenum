@@ -22,12 +22,12 @@ export async function admit(authorization, host, port, ask = askApp, resolve = l
   const [user, password] = Buffer.from(basic ?? "", "base64").toString().split(":");
   if (!user || !password) return { status: 407, reason: "Proxy credentials needed" };
   const name = host.toLowerCase().replace(/\.$/, "");
-  if (!PORTS.includes(port)) return { status: 403, reason: "Lungful: only ports 80 and 443 are reachable while it asks first." };
+  if (!PORTS.includes(port)) return { status: 403, reason: "Phrenum: only ports 80 and 443 are reachable while it asks first." };
   if (!(await ask(user, password, name))) {
-    return { status: 403, reason: `Lungful: ${name} is not allowed. The user can allow it in this project, then try again.` };
+    return { status: 403, reason: `Phrenum: ${name} is not allowed. The user can allow it in this project, then try again.` };
   }
   const { address } = await resolve(name, { family: 4 });
-  return isPublic(address) ? { address } : { status: 403, reason: `Lungful: ${name} is a private address.` };
+  return isPublic(address) ? { address } : { status: 403, reason: `Phrenum: ${name} is a private address.` };
 }
 
 async function askApp(user, password, host) {

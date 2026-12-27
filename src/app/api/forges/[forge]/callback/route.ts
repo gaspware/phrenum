@@ -37,7 +37,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/f
     const tokens = await client.exchangeCode(code, client.redirectUri);
     const who = await client.getUser(tokens.accessToken);
     if (user) {
-      // One Lungful user per account.
+      // One Phrenum user per account.
       const [identity] = await db.select().from(identities)
         .where(and(eq(identities.provider, forge), eq(identities.externalId, who.id)));
       if (identity && identity.userId !== user.id) return finish(failed);

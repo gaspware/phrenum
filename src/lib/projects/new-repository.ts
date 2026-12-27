@@ -56,7 +56,7 @@ export async function createRepositoryProject(
   }
   // The list is the access check: never trust an account named by the browser.
   const owner = (await listOwners(deps, userId)).find((o) => o.login === login);
-  if (!owner?.canCreate) throw new NewRepositoryError(msg("Lungful cannot create repositories for that account."));
+  if (!owner?.canCreate) throw new NewRepositoryError(msg("Phrenum cannot create repositories for that account."));
 
   let created;
   try {
@@ -72,7 +72,7 @@ export async function createRepositoryProject(
     console.error("Project for a new repository failed:", error instanceof Error ? error.message : error);
     throw new NewRepositoryError(
       `${created.fullName} was created on ${FORGE_NAMES[forge]}, but the project could not be set up. Do not create it again: ` +
-        "reload this page and pick it under Existing repository. If it is not listed, check that Lungful can access it.",
+        "reload this page and pick it under Existing repository. If it is not listed, check that Phrenum can access it.",
     );
   }
   const writer = deps.files ?? new Sandboxes();

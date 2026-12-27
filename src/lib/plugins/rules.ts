@@ -1,4 +1,4 @@
-/** What a plugin may be: a JSON description, never code inside Lungful. Also used in the browser. */
+/** What a plugin may be: a JSON description, never code inside Phrenum. Also used in the browser. */
 import { AGENT_TOOLS, MAX_AGENT_DESCRIPTION, MAX_AGENT_INSTRUCTIONS, validName } from "@/lib/custom-agents/rules";
 import { MAX_DESCRIPTION, MAX_SKILL } from "@/lib/skills/rules";
 import { msg } from "@/lib/i18n";

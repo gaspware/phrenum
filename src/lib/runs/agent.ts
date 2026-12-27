@@ -89,7 +89,7 @@ export type RunContext = {
   saves: { count: number };
   /** Every agent runs on this model, to compare models. */
   model?: Target;
-  /** Takes the tasks marked simple. Set when the project lets Lungful choose. */
+  /** Takes the tasks marked simple. Set when the project lets Phrenum choose. */
   cheap?: Target;
   /** This thread's cheap model. */
   auto?: Target;
@@ -509,7 +509,7 @@ export async function runAgent(context: RunContext, slot: Slot, messages: ModelM
       reminded = true;
       const reminder: ModelMessage[] = [{
         role: "user",
-        content: "[Lungful] No plan was saved. Save it with save_plan, in words and without code, or ask your question.",
+        content: "[Phrenum] No plan was saved. Save it with save_plan, in words and without code, or ask your question.",
       }];
       messages = [...messages, ...reminder];
       await appendHistory(db, conversationId, reminder);

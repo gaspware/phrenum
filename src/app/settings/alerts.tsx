@@ -23,7 +23,7 @@ export async function Alerts({ userId, result }: { userId: string; result?: stri
       <div className="space-y-1">
         <h2 className="text-lg font-semibold"><T k="Alerts" /></h2>
         <p className="text-muted-foreground text-sm">
-          <T k="Hear about your runs while Lungful is closed. Alerts name the repository, never code, secrets or model output." />
+          <T k="Hear about your runs while Phrenum is closed. Alerts name the repository, never code, secrets or model output." />
         </p>
       </div>
       {result && RESULTS[result] && <p role="status" className="rounded-md border p-3 text-sm">{tr(RESULTS[result])}</p>}

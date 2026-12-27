@@ -106,8 +106,8 @@ export function giteaApp(supply: () => Promise<string>): ForgeApp {
       return Promise.all(failed.map(async (job) => ({ name: job.name as string, log: await jobLog(token, repository, job.id) })));
     },
 
-    // There is no app to mention. People write @lungful (or the older @plenum), and Lungful answers as the connected user.
-    appSlug: async () => "lungful",
+    // There is no app to mention. People write @phrenum (or the older @plenum), and Phrenum answers as the connected user.
+    appSlug: async () => "phrenum",
     async getPull(token, repository, number) {
       const { head } = await request(`/repos/${repository}/pulls/${number}`, token);
       return { branch: head.ref, fork: head.repo?.full_name !== repository };

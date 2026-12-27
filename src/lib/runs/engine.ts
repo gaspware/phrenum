@@ -189,7 +189,7 @@ export async function findConversation(db: Db, projectId: string, id?: string) {
 
 export class TerminalProjectError extends Error {
   constructor() {
-    super("This is a terminal project. Lungful's agents do not run in it.");
+    super("This is a terminal project. Phrenum's agents do not run in it.");
     this.name = "TerminalProjectError";
   }
 }
@@ -440,7 +440,7 @@ async function meetRules(context: RunContext, checkpoint: Checkpoint, rules: Don
     await emit(db, conversationId, { type: "notice", text: `Not done yet, trying again (${attempt + 1} of ${RETRIES}):\n${list}` });
     await appendHistory(db, conversationId, [{
       role: "user",
-      content: `Lungful checked the definition of done, and the task does not meet it yet:\n${list}\n\n` +
+      content: `Phrenum checked the definition of done, and the task does not meet it yet:\n${list}\n\n` +
         "Fix this. Do not delete, skip or weaken tests, and do not get around a check. " +
         "If it cannot be done, say why.",
     }]);

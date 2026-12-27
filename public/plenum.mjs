@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lungful from your terminal. One file, no dependencies, Node 22 or newer.
+// Phrenum from your terminal. One file, no dependencies, Node 22 or newer.
 import { chmod, lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -195,7 +195,7 @@ async function importFolder(folder, projectName, options) {
   list("Copied and hidden from git", total.hidden);
   list("Not copied: git already tracks them", total.secrets);
   list("Failed", total.failed.map((f) => `${f.path}: ${f.error}`));
-  console.log(`Imported ${total.written.length + total.hidden.length} files. Review and commit them in Lungful; new tasks see them once pushed.`);
+  console.log(`Imported ${total.written.length + total.hidden.length} files. Review and commit them in Phrenum; new tasks see them once pushed.`);
   return total.failed.length ? 1 : 0;
 }
 

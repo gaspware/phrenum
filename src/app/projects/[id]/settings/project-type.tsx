@@ -16,7 +16,7 @@ export function ProjectType({ projectId, kind }: { projectId: string; kind: Proj
 
   async function change() {
     const question = terminal
-      ? tr("Switch to a Lungful project? Agents need a model key. The terminal agent's conversations do not carry over.")
+      ? tr("Switch to a Phrenum project? Agents need a model key. The terminal agent's conversations do not carry over.")
       : tr("Switch to a terminal project? It runs a terminal agent. Chats and agent settings are hidden until you switch back. Schedules are turned off.");
     if (!window.confirm(question)) return;
     setBusy(true);
@@ -34,10 +34,10 @@ export function ProjectType({ projectId, kind }: { projectId: string; kind: Proj
   return (
     <Card id="type" className="scroll-mt-4 space-y-3 text-sm">
       <h2 className="text-base font-semibold"><T k="Project type" /></h2>
-      <p><T k="This is a {a0} project{a1}. The repository, files and branches are the same in both." v={{ a0: terminal ? tr("terminal") : tr("Lungful"), a1: terminal && tr(" (runs a terminal agent)") }} /></p>
+      <p><T k="This is a {a0} project{a1}. The repository, files and branches are the same in both." v={{ a0: terminal ? tr("terminal") : tr("Phrenum"), a1: terminal && tr(" (runs a terminal agent)") }} /></p>
       {error && <p role="alert" className="text-destructive">{tr(error)}</p>}
       <Button type="button" variant="outline" disabled={busy} onClick={() => void change()}>
-        <T k="Switch to {a0}" v={{ a0: terminal ? tr("Lungful") : tr("terminal project") }} />
+        <T k="Switch to {a0}" v={{ a0: terminal ? tr("Phrenum") : tr("terminal project") }} />
       </Button>
     </Card>
   );

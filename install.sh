@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs or upgrades Lungful on a Linux server from the published images:
+# Installs or upgrades Phrenum on a Linux server from the published images:
 #
 #   curl -fsSL https://raw.githubusercontent.com/gaspware/plenum/main/install.sh | sudo sh
 #
@@ -33,7 +33,7 @@ ask() {
 }
 
 check_server() {
-  [ "$(uname -s)" = Linux ] || die "Lungful installs on Linux only."
+  [ "$(uname -s)" = Linux ] || die "Phrenum installs on Linux only."
   [ "$(id -u)" = 0 ] || die "Run as root, for example with sudo."
   case $(uname -m) in x86_64|aarch64|arm64) ;; *) die "Only x86-64 and arm64 are published." ;; esac
   command -v systemctl >/dev/null || die "systemd is needed to keep the sandbox firewall in place. See docs/install.md to install by hand."
@@ -66,13 +66,13 @@ download() {
 }
 
 configure() {
-  # A new .env over an old database would lock Lungful out of it.
+  # A new .env over an old database would lock Phrenum out of it.
   if docker volume inspect plenum_postgres-data >/dev/null 2>&1; then
-    die "A Lungful database already exists (volume plenum_postgres-data) but $DIR/.env does not. Restore .env, or see docs/install.md."
+    die "A Phrenum database already exists (volume plenum_postgres-data) but $DIR/.env does not. Restore .env, or see docs/install.md."
   fi
   domain=${PLENUM_DOMAIN:-}
   if [ -z "$domain" ]; then
-    ask "Domain that points to this server (such as lungful.example.com)"
+    ask "Domain that points to this server (such as phrenum.example.com)"
     domain=$answer
   fi
   printf '%s' "$domain" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$' ||
@@ -104,7 +104,7 @@ EOF
 write_proxy() {
   [ -f "$DIR/compose.override.yml" ] && return
   cat > "$DIR/compose.override.yml" <<'EOF'
-# HTTPS in front of Lungful. Yours to change: the installer does not overwrite it.
+# HTTPS in front of Phrenum. Yours to change: the installer does not overwrite it.
 services:
   proxy:
     image: caddy:2
@@ -123,7 +123,7 @@ install_firewall() {
   install -m 755 "$DIR/sandbox/firewall.sh" /usr/local/sbin/plenum-firewall
   cat > /etc/systemd/system/plenum-firewall.service <<'EOF'
 [Unit]
-Description=Lungful sandbox firewall
+Description=Phrenum sandbox firewall
 After=docker.service
 Requires=docker.service
 PartOf=docker.service
@@ -171,7 +171,7 @@ main() {
   version=${version#v}
   printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die "Not a release version: $version"
   if [ -n "$old" ] && [ "$(printf '%s\n%s\n' "$old" "$version" | sort -V | head -n 1)" != "$old" ]; then
-    die "Lungful $old is installed. Going back to $version needs its database backup: see Roll back in docs/install.md."
+    die "Phrenum $old is installed. Going back to $version needs its database backup: see Roll back in docs/install.md."
   fi
 
   download
@@ -179,7 +179,7 @@ main() {
   write_proxy
 
   # Pull with the new files before anything that is running changes.
-  say "Downloading Lungful $version"
+  say "Downloading Phrenum $version"
   (cd "$DIR" && PLENUM_VERSION=$version docker compose --project-directory "$DIR" \
     -f .new/docker-compose.yml -f .new/docker-compose.images.yml -f compose.override.yml pull --quiet) ||
     die "Could not download the images. Nothing was changed."
@@ -195,13 +195,13 @@ main() {
 
   install_firewall
 
-  say "Starting Lungful $version"
+  say "Starting Phrenum $version"
   (cd "$DIR" && docker compose up -d --no-build --wait) ||
-    die "Lungful did not start. See: cd $DIR && docker compose logs"
+    die "Phrenum did not start. See: cd $DIR && docker compose logs"
 
   install_command
 
-  say "Lungful $version is running at $(setting APP_URL)"
+  say "Phrenum $version is running at $(setting APP_URL)"
   code=$(cd "$DIR" && docker compose logs web 2>/dev/null | grep 'Setup code:' | tail -n 1 | sed 's/.*Setup code: //')
   [ -z "$code" ] || say "Open $(setting APP_URL)/setup and use the setup code $code"
   say "Keep a copy of APP_ENCRYPTION_KEY from $DIR/.env off this server."

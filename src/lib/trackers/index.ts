@@ -131,10 +131,10 @@ export async function commentOnEnd(db: Db, issueId: string, status: NonNullable<
     const [found] = await db.select({ issue: trackerIssues, tracker: trackers }).from(trackerIssues)
       .innerJoin(trackers, eq(trackers.id, trackerIssues.trackerId)).where(eq(trackerIssues.id, issueId));
     if (!found?.tracker.comment) return;
-    const text = pullRequest ? `Lungful opened a pull request for this: ${pullRequest}`
-      : status === "changes" ? "Lungful worked on this. The changes wait for review."
-      : status === "unchanged" ? "Lungful looked at this and changed nothing."
-      : "Lungful's task for this did not finish.";
+    const text = pullRequest ? `Phrenum opened a pull request for this: ${pullRequest}`
+      : status === "changes" ? "Phrenum worked on this. The changes wait for review."
+      : status === "unchanged" ? "Phrenum looked at this and changed nothing."
+      : "Phrenum's task for this did not finish.";
     await CLIENTS[found.tracker.kind].comment(configOf(found.tracker), found.issue.externalId, text, send);
   } catch (error) {
     console.error("Could not comment on a tracker issue:", (error as Error).message);

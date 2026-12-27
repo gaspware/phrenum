@@ -42,7 +42,7 @@ async function upload(url: string, token: string, method: string, body: Buffer |
     body: body instanceof FormData ? body : new Uint8Array(body),
     signal: AbortSignal.timeout(120_000),
     headers: {
-      Authorization: `Bearer ${token}`, "User-Agent": "Lungful",
+      Authorization: `Bearer ${token}`, "User-Agent": "Phrenum",
       ...(!(body instanceof FormData) && { "Content-Type": "application/octet-stream" }),
     },
   });

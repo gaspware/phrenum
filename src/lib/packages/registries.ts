@@ -45,7 +45,7 @@ export async function publishPackage(registry: Registry, file: string, data: Buf
   if (registry === "npm") {
     request = [`https://registry.npmjs.org/${name.replaceAll("/", "%2f")}`, {
       method: "PUT", body: JSON.stringify(npmDocument(data)),
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "user-agent": "Lungful" },
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "user-agent": "Phrenum" },
     }];
   } else {
     const form = new FormData();
@@ -57,7 +57,7 @@ export async function publishPackage(registry: Registry, file: string, data: Buf
     form.append("content", new Blob([new Uint8Array(data)]), file);
     request = ["https://upload.pypi.org/legacy/", {
       method: "POST", body: form,
-      headers: { authorization: `Basic ${Buffer.from(`__token__:${token}`).toString("base64")}`, "user-agent": "Lungful" },
+      headers: { authorization: `Basic ${Buffer.from(`__token__:${token}`).toString("base64")}`, "user-agent": "Phrenum" },
     }];
   }
   const response = await send(request[0], { ...request[1], signal: AbortSignal.timeout(120_000), redirect: "error" });

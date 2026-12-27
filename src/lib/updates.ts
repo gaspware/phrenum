@@ -1,4 +1,4 @@
-/** Whether a newer Lungful release has been published. */
+/** Whether a newer Phrenum release has been published. */
 import { msg } from "@/lib/i18n";
 
 import pkg from "../../package.json";
@@ -43,7 +43,7 @@ let cache: { at: number; release: Promise<Release | null> } | undefined;
 async function latest(): Promise<Release | null> {
   const response = await fetch(LATEST, {
     signal: AbortSignal.timeout(3_000),
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "Lungful" },
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "Phrenum" },
   });
   if (!response.ok) return null;
   const found = await response.json();

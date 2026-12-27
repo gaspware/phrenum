@@ -163,7 +163,7 @@ function RepositoryPublish({ projectId, scope, active, ready, vibe, repo }: Prop
       action !== "open" && `push to ${forge}`,
       opensPullRequest && tr("open a pull request"),
     ].filter(Boolean).join(", ");
-    if (!window.confirm(tr("Lungful will {steps}. Continue?", { steps: steps }))) return;
+    if (!window.confirm(tr("Phrenum will {steps}. Continue?", { steps: steps }))) return;
     await act(tr("Working…"), async () => {
       const written = action === "ship" || opensPullRequest ? await text() : { title, body };
       if (action === "ship") {

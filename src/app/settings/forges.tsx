@@ -18,7 +18,7 @@ export async function Forges({ userId, connected, failed }: { userId: string; co
       {isOtherForge(connected) && <p role="status" className="text-sm"><T k="{a0} is connected." v={{ a0: FORGE_NAMES[connected] }} /></p>}
       {isOtherForge(failed) && (
         <p role="alert" className="text-destructive text-sm">
-          <T k="Could not connect {a0}. The account may already be connected to another Lungful user." v={{ a0: FORGE_NAMES[failed] }} />
+          <T k="Could not connect {a0}. The account may already be connected to another Phrenum user." v={{ a0: FORGE_NAMES[failed] }} />
         </p>
       )}
       {forges.map((forge) => {

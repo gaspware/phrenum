@@ -86,7 +86,7 @@ beforeEach(async () => {
 
 describe("mentions", () => {
   it("matches the app's name outside quotes and code", () => {
-    expect(mentions("hey @Lungful, fix", "lungful")).toBe(true);
+    expect(mentions("hey @Phrenum, fix", "phrenum")).toBe(true);
     for (const body of ["@plenum-bot", "a@plenum.dev", "> @plenum fix", "`@plenum`", "```\n@plenum\n```"]) {
       expect(mentions(body, "plenum")).toBe(false);
     }
@@ -218,7 +218,7 @@ describe("startFromIssue", () => {
     await vi.waitFor(async () => expect(JSON.stringify(await db.select().from(schema.runEvents))).toContain('"done"'));
   });
 
-  it("collects a review of Lungful's own pull request into one autopilot run", async () => {
+  it("collects a review of Phrenum's own pull request into one autopilot run", async () => {
     const review = (body: string) => ({
       action: "created", repository: { id: 1, full_name: "ada/app" }, installation: { id: 2 },
       pull_request: { number: 12 },
@@ -229,7 +229,7 @@ describe("startFromIssue", () => {
     // Off by default.
     expect(await send("rename this")).toBeNull();
     await db.update(schema.projects).set({ autopilot: true });
-    // Only for branches Lungful pushed.
+    // Only for branches Phrenum pushed.
     expect(await send("rename this")).toBeNull();
     await db.insert(schema.agentCommits).values({ projectId, sha: "a".repeat(40), branch: "feature" });
     await db.update(schema.projects).set({ workingBranch: "feature" });
@@ -246,7 +246,7 @@ describe("startFromIssue", () => {
     expect(rows[0].pendingPull).toMatchObject({ branch: "feature", autopilot: { human: false } });
     expect(comments).toHaveLength(1);
 
-    // At the round limit, a person has to mention Lungful.
+    // At the round limit, a person has to mention Phrenum.
     await db.delete(schema.conversations);
     await db.update(schema.agentCommits).set({ attempt: 2 });
     expect(await send("again")).toBeNull();

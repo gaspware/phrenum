@@ -14,7 +14,7 @@ export const isWorkbookPath = (path: string) => /\.(xlsx|xlsm|xlsb|xls|xltx|xltm
 export const isFormDataPath = (path: string) => /\.frx$/i.test(path);
 
 export const WORKBOOK_NOTICE =
-  "Lungful does not open workbooks, because they can hold sensitive data. Remove it from the repository and add the exported code instead.";
+  "Phrenum does not open workbooks, because they can hold sensitive data. Remove it from the repository and add the exported code instead.";
 
 /** Tells an exported module from a LaTeX class or another language's .bas file. */
 const isModule = (text: string) => /^Attribute VB_Name\b/m.test(text);

@@ -1,6 +1,6 @@
 /**
  * The computers that are connected right now. Each gets a local socket here that speaks the Docker
- * API: what is written to it travels over the connection the computer made to Lungful (see
+ * API: what is written to it travels over the connection the computer made to Phrenum (see
  * runner/runner.mjs), so the rest of the app uses it like the server's own Docker. In memory: the
  * app runs as a single instance.
  */

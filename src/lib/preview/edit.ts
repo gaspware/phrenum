@@ -55,7 +55,7 @@ export function changedStyles(before: Styles, now: Styles): Styles {
 /** `!important`, so that the change wins over the rules it was made against, as it did in the preview. */
 export function cssRule(selector: string, styles: Styles) {
   const lines = Object.entries(styles).map(([property, value]) => `  ${property}: ${value} !important;`);
-  return `/* Edited in the Lungful preview */\n${selector} {\n${lines.join("\n")}\n}\n`;
+  return `/* Edited in the Phrenum preview */\n${selector} {\n${lines.join("\n")}\n}\n`;
 }
 
 export const appendRule = (content: string, rule: string) =>

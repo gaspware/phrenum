@@ -36,7 +36,7 @@ const queued = async () => (await getBoard(db, userId)).queued.length;
 const task = { trigger: "app.down", action: "task", instructions: "Look into it", perDay: 2 };
 
 describe("automations", () => {
-  it("only lets text Lungful wrote itself queue a task", async () => {
+  it("only lets text Phrenum wrote itself queue a task", async () => {
     await expect(addAutomation(db, projectId, { ...task, trigger: "report.error" })).rejects.toThrow(AutomationError);
   });
 

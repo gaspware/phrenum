@@ -2,7 +2,7 @@
 # Builds an Android app in the background, since a first build outlasts a single command.
 #   android-build start [apk|aab]   from the app's folder
 #   android-build wait              up to 9 minutes; exit 3 means still building
-# The result is copied to outputs/android/. It is not signed for release: that happens in Lungful.
+# The result is copied to outputs/android/. It is not signed for release: that happens in Phrenum.
 state=/tmp/plenum-android
 case "$1" in
 start)

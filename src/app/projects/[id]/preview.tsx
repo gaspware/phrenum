@@ -170,7 +170,7 @@ export function Preview({ projectId, scope, active, canAsk }: Props) {
     return (
       <div className="max-w-prose space-y-3 text-sm">
         <h2 className="text-base font-semibold"><T k="Set up the live preview" /></h2>
-        <p><T k="See your app beside the chat. It runs on its own address, so its code can’t touch Lungful." /></p>
+        <p><T k="See your app beside the chat. It runs on its own address, so its code can’t touch Phrenum." /></p>
         <ol className="list-decimal space-y-1 pl-5">
           <li><T k="Add a DNS record for a second hostname, such as <0>preview.your-domain</0>." c={[<code key="0" />]} /></li>
           <li><T k="In Coolify, add it as a second domain of <0>web</0>: <1>https://preview.your-domain:3001</1>." c={[<code key="0" />, <code key="1" />]} /></li>

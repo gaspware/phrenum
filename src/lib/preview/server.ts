@@ -110,7 +110,7 @@ export function createPreviewServer(deps: Deps = defaults) {
 
   async function open(req: IncomingMessage, res: ServerResponse, url: URL, secure: boolean) {
     const ticket = readTicket(url.searchParams.get("ticket") ?? "");
-    if (!ticket) return page(res, 403, "This link expired", "Open the preview from Lungful again.");
+    if (!ticket) return page(res, 403, "This link expired", "Open the preview from Phrenum again.");
     enter(req, res, secure, sealGrant(ticket), ticket.workspace ?? ticket.projectId, safePath(ticket.path));
   }
 
@@ -191,7 +191,7 @@ export function createPreviewServer(deps: Deps = defaults) {
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const config = deps.config();
-    if ("problem" in config) return page(res, 503, "Preview is not set up", "Open the Preview tab in Lungful.");
+    if ("problem" in config) return page(res, 503, "Preview is not set up", "Open the Preview tab in Phrenum.");
     const url = new URL(req.url ?? "/", "http://preview");
     if (url.pathname === "/__plenum/open") return open(req, res, url, config.secure);
     if (url.pathname === BRIDGE_PATH) {
@@ -207,7 +207,7 @@ export function createPreviewServer(deps: Deps = defaults) {
       url.searchParams.delete(PHONE_PARAM);
       req.url = url.pathname + url.search;
     }
-    if (!target) return page(res, 403, "Sign in through Lungful", "Open this preview from its project in Lungful.");
+    if (!target) return page(res, 403, "Sign in through Phrenum", "Open this preview from its project in Phrenum.");
 
     res.on("close", watch(readCookie(req.headers.cookie, cookieName(config.secure)), () => res.destroy()));
     forward(req, res, target, config, true);

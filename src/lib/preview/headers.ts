@@ -12,7 +12,7 @@ export function readCookie(header: string | undefined, name: string) {
   return null;
 }
 
-/** The app sees a local request, as dev servers expect, and never Lungful's preview cookies. */
+/** The app sees a local request, as dev servers expect, and never Phrenum's preview cookies. */
 export function upstreamHeaders(headers: IncomingHttpHeaders, port: number, origin: string): OutgoingHttpHeaders {
   const local = `http://localhost:${port}`;
   const out: OutgoingHttpHeaders = {};
@@ -37,7 +37,7 @@ export function upstreamHeaders(headers: IncomingHttpHeaders, port: number, orig
 
 export function downstreamHeaders(headers: IncomingHttpHeaders, port: number, appOrigin: string): OutgoingHttpHeaders {
   const out: OutgoingHttpHeaders = { ...headers };
-  // Only Lungful may frame the preview, whatever the app says.
+  // Only Phrenum may frame the preview, whatever the app says.
   delete out["x-frame-options"];
   delete out["clear-site-data"];
   delete out["strict-transport-security"];
@@ -49,7 +49,7 @@ export function downstreamHeaders(headers: IncomingHttpHeaders, port: number, ap
   if (headers.location) {
     out.location = headers.location.replace(new RegExp(`^https?://(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0):${port}(?=/|$)`), "") || "/";
   }
-  // A Domain attribute could reach Lungful's hostname.
+  // A Domain attribute could reach Phrenum's hostname.
   if (headers["set-cookie"]) {
     out["set-cookie"] = headers["set-cookie"]
       .filter((c) => !c.replace("__Host-", "").startsWith(COOKIE))
