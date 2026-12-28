@@ -13,8 +13,8 @@ export const DEFAULT_LIMITS: Limits = {
   projectTokens: 100_000_000,
   runUsd: null,
   projectUsd: null,
-  maxSteps: 40,
-  maxSubagentCalls: 12,
+  maxSteps: 200,
+  maxSubagentCalls: 40,
   ciRepairAttempts: 2,
 };
 
