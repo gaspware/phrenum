@@ -13,6 +13,7 @@ import type { DependencyAlert } from "@/lib/security/alerts";
 import { scoped } from "@/lib/ui/scope";
 import { cn } from "@/lib/utils";
 import { useForgeName } from "./forge";
+import { BranchName, CheckIcon, diffLine, FilePath, IssueIcon, pullState, StateBadge } from "./git-ui";
 
 import { MessageText } from "./message";
 
@@ -20,7 +21,7 @@ export type Props = { projectId: string; scope: string };
 
 const field = "bg-background w-full rounded-md border p-2 text-sm";
 const card = "rounded-lg border";
-const row = "hover:bg-muted flex min-h-11 w-full flex-col items-start gap-0.5 border-b px-3 py-2 text-left text-sm last:border-b-0";
+const row = "hover:bg-muted flex min-h-11 w-full items-start gap-2 border-b px-3 py-2 text-left text-sm last:border-b-0";
 const muted = "text-muted-foreground text-xs";
 const COLORS = { passed: "text-green-700 dark:text-green-400", failed: "text-destructive", running: "text-muted-foreground" };
 const day = (date: string) => new Date(date).toLocaleDateString();
@@ -204,6 +205,7 @@ export function CheckList({ checks, hub, canRerun = false, onRerun }: {
       {checks.map((check) => (
         <li key={`${check.name}${check.job}`} className="border-b px-3 py-1 text-sm last:border-b-0">
           <div className="flex flex-wrap items-center gap-2">
+            <CheckIcon state={check.state} />
             <span className="min-w-0 grow break-words">{check.name}</span>
             <span className={cn("text-xs", COLORS[check.state])}>{check.state}</span>
             {check.job && <Button type="button" variant="ghost" size="sm" aria-expanded={log?.name === check.name} onClick={() => void show(check)}><T k="Log" /></Button>}
@@ -255,10 +257,15 @@ function PullView({ hub, number, onBack, ...props }: Props & { hub: HubHandle; n
         <Button type="button" variant="ghost" size="sm" onClick={reload}><T k="Refresh" /></Button>
         {open && <Button type="button" variant="outline" size="sm" onClick={() => void startTask(props, number, true)}><T k="Work on it" /></Button>}
       </Back>
-      <p className={muted}>{pull.draft ? <T k={"draft"} /> : pull.state} · {pull.author} · {pull.branch} → {pull.base}</p>
+      <p className={cn(muted, "flex flex-wrap items-center gap-2")}>
+        <StateBadge state={pullState(pull)} />
+        <span>{pull.author}</span>
+        <BranchName name={pull.branch} /><span aria-hidden>→</span><BranchName name={pull.base} />
+      </p>
       <Body hub={hub} number={number} pull title={pull.title} body={pull.body} onDone={reload} />
       {open && (
-        <div className={cn(card, "flex flex-wrap items-center gap-2 p-3 text-sm")}>
+        <div className={cn(card, "flex flex-wrap items-center gap-2 border-l-4 p-3 text-sm", pull.draft ? "" : pull.mergeable === false || pull.blocked || overall(pull.checks) === "failed"
+          ? "border-l-destructive" : pull.mergeable && overall(pull.checks) !== "running" ? "border-l-green-600" : "border-l-warning")}>
           <span className="grow">
             {pull.draft ? <T k={"This is a draft."} /> : pull.mergeable === false ? tr("Conflicts with {base}. Update the branch and resolve them.", { base: pull.base })
               : pull.blocked ? <T k={"Branch protection blocks the merge."} /> : pull.mergeable === null ? tr("{forge} is checking. Refresh in a moment.", { forge: forge })
@@ -286,13 +293,14 @@ function PullView({ hub, number, onBack, ...props }: Props & { hub: HubHandle; n
       <section aria-label={tr("Files")} className={card}>
         {pull.files.map((file) => (
           <details key={file.path} className="border-b px-3 py-2 text-sm last:border-b-0">
-            <summary className="cursor-pointer font-mono text-xs break-all">
-              {file.path} <span className={COLORS.passed}>+{file.additions}</span> <span className={COLORS.failed}>−{file.deletions}</span>
+            <summary className="flex cursor-pointer items-center gap-2">
+              <FilePath path={file.path} status={file.status} />
+              <span className="shrink-0 font-mono text-xs"><span className={COLORS.passed}>+{file.additions}</span> <span className={COLORS.failed}>−{file.deletions}</span></span>
             </summary>
-            <pre className="overflow-x-auto pt-2 text-xs">
-              {file.patch ? file.patch.split("\n").map((line, i) => (
-                <div key={i} className={line.startsWith("+") ? COLORS.passed : line.startsWith("-") ? COLORS.failed : ""}>{line || " "}</div>
-              )) : <T k={"No text to show."} />}
+            <pre className="mt-2 overflow-x-auto rounded border text-xs">
+              <div className="w-max min-w-full">
+                {file.patch ? file.patch.split("\n").map((line, i) => <div key={i} className={diffLine(line)}>{line || " "}</div>) : <T k={"No text to show."} />}
+              </div>
             </pre>
           </details>
         ))}
@@ -332,9 +340,13 @@ export function Pulls(props: Props) {
           {pulls.map((pull) => (
             <li key={pull.number}>
               <button type="button" className={row} onClick={() => setNumber(pull.number)}>
-                <span className="font-medium break-words">{pull.title}</span>
-                <span className={muted}>
-                  #{pull.number} · {pull.draft ? <T k={"draft"} /> : pull.state} · {pull.author} · {pull.branch} · {day(pull.updated)}
+                <StateBadge state={pullState(pull)} icon />
+                <span className="flex min-w-0 grow flex-col items-start gap-1">
+                  <span className="font-medium break-words">{pull.title}</span>
+                  <span className={cn(muted, "flex flex-wrap items-center gap-x-2 gap-y-1")}>
+                    <span>#{pull.number} · {pull.author} · {day(pull.updated)}</span>
+                    <BranchName name={pull.branch} />
+                  </span>
                 </span>
               </button>
             </li>
@@ -438,8 +450,14 @@ export function Issues(props: Props) {
           {issues.map((issue) => (
             <li key={issue.number}>
               <button type="button" className={row} onClick={() => setNumber(issue.number)}>
-                <span className="font-medium break-words">{issue.title}</span>
-                <span className={muted}>#{issue.number} · {issue.author} · {day(issue.updated)} {issue.labels.join(", ")}</span>
+                <IssueIcon open={issue.state === "open"} />
+                <span className="flex min-w-0 grow flex-col items-start gap-1">
+                  <span className="font-medium break-words">{issue.title}</span>
+                  <span className={cn(muted, "flex flex-wrap items-center gap-x-2 gap-y-1")}>
+                    <span>#{issue.number} · {issue.author} · {day(issue.updated)}</span>
+                    {issue.labels.map((label) => <span key={label} className="rounded-full border px-2">{label}</span>)}
+                  </span>
+                </span>
               </button>
             </li>
           ))}
@@ -520,7 +538,7 @@ export function ChecksAndBranches(props: Props) {
         <ul className={card}>
           {branches.map((branch) => (
             <li key={branch.name} className="flex min-h-10 items-center gap-2 border-b px-3 py-1 text-sm last:border-b-0">
-              <span className="min-w-0 grow font-mono text-xs break-all">{branch.name}</span>
+              <span className="min-w-0 grow"><BranchName name={branch.name} /></span>
               <span className={muted}>{branch.isDefault ? <T k={"default"} /> : branch.merged ? <T k={"merged"} /> : branch.protected ? <T k={"protected"} /> : ""}</span>
               {branch.merged && !branch.isDefault && !branch.protected && (
                 <Button type="button" variant="ghost" size="sm" disabled={hub.busy} onClick={() => void remove(branch.name)}><T k="Delete" /></Button>
