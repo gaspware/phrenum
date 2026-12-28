@@ -14,7 +14,8 @@ import {
 } from "./environment";
 import * as sandboxUse from "./limit";
 import { createNetwork, removeNetwork } from "./egress";
-import { dockerFor, machines, RunnerError } from "./placement";
+import { makeRoom } from "./memory";
+import { dockerFor, machines, runnerOf, RunnerError } from "./placement";
 import { withWriteLock } from "./lock";
 import { ANDROID_IMAGE, DOCKER_ENV, serviceEnv } from "@/lib/environment/catalog";
 import { allowsDocker } from "@/lib/runners/hub";
@@ -177,12 +178,16 @@ export class Sandboxes {
       // Found before the lock: a computer that is away must not hold up the others.
       const docker = await this.on(projectId);
       // A build takes most of a small server's memory, so idle sandboxes make way for it.
-      const max = (await environmentOf(projectId)).image === ANDROID_IMAGE ? 1 : this.config.maxRunning;
+      const android = (await environmentOf(projectId)).image === ANDROID_IMAGE;
+      const max = android ? 1 : this.config.maxRunning;
       await withWriteLock("admission", async () => {
         // The limit is each computer's own.
         const running = await this.runningOn(docker);
         if (!running.includes(projectId.toLowerCase())) {
           for (const id of sandboxUse.toStop(running, max)) await this.stopOn(docker, id);
+          if (this.server || !(await runnerOf(projectId))) {
+            await makeRoom(docker, android ? androidConfig().memoryBytes : this.config.memoryBytes);
+          }
         }
         await this.create(docker, projectId);
       });

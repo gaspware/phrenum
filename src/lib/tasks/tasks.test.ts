@@ -12,7 +12,7 @@ import { RunActiveError, startRun, stopRun, type RunDeps } from "@/lib/runs/engi
 import { listQueued } from "@/lib/runs/followups";
 import { enqueue, startNext } from "@/lib/runs/queue";
 import type { Workspace } from "@/lib/runs/tools";
-import { idle, SandboxLimitError, toStop, markBusy } from "@/sandbox/limit";
+import { idle, SandboxLimitError, toFree, toStop, markBusy } from "@/sandbox/limit";
 
 import { pinProject, projectStatuses } from "@/lib/projects/status";
 import { rewind } from "@/lib/runs/rewind";
@@ -180,4 +180,14 @@ describe("taking back a message", () => {
     expect(result).toEqual({ text: "second", mode: "plan", imageIds: [], from: second.id });
     expect(await db.select().from(schema.runEvents)).toHaveLength(2);
   });
+});
+
+it("idle containers make room in memory, busy ones do not", () => {
+  const running = [{ key: "m1", memory: 2 }, { key: "m2", memory: 2 }];
+  expect(toFree(running, 2, 6)).toEqual([]);
+  expect(toFree(running, 2, 4)).toEqual([running[0]]);
+  expect(toFree([], 8, 4)).toEqual([]);
+  const release = [markBusy("m1"), markBusy("m2")];
+  expect(() => toFree(running, 2, 4)).toThrow(SandboxLimitError);
+  release.forEach((done) => done());
 });

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Faster chats**: a chat opens with its 10 latest messages (the older ones on request), streamed replies no longer resend themselves, and the code editor loads when a file is opened.
+- **Fewer tokens**: the scout’s model summarizes long chats, and old file writes are no longer resent.
+- **Memory**: sandboxes and terminal agents together stay within the server’s RAM (`SANDBOX_TOTAL_MEMORY_MB`).
+- **Stop everything** now also blocks review, guide and every other model call.
 - **Plenum is now Phrenum.** Only the name changes: `PLENUM_*` settings, `/opt/plenum`, `plenum.sh`, volumes, images and addresses stay, so upgrading works as before. On GitLab and Gitea, `@phrenum` and `@plenum` both work.
 
 - **Windows 11**: one PowerShell line installs Phrenum for use on that computer (`install.ps1`).

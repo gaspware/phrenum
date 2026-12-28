@@ -4,6 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
 
 import * as schema from "@/db/schema";
+import { callAgent, StoppedCallError } from "@/lib/agents/call";
 import { listAudit } from "@/lib/audit";
 import { startRun, StoppedError } from "@/lib/runs/engine";
 import { stuckDetector } from "@/lib/runs/stuck";
@@ -52,6 +53,9 @@ it("stops the whole server for its owner, and only their own projects for a memb
 
   expect(await emergencyStop(db, owner, sandbox)).toMatchObject({ runs: 0, links: 0 });
   expect(await isStopped(db, member.id)).toBe(true);
+  // Reviews, guides and the like reach a model without a run.
+  await expect(callAgent(db, { projectId: project.id, userId: member.id, runId: project.id, slot: "scout", messages: [] }))
+    .rejects.toThrow(StoppedCallError);
   expect(halted).toContain(project.id);
   expect(await db.$count(schema.testLinks)).toBe(0);
   await expect(startRun({ db }, { projectId: project.id, userId: member.id, message: "hi" })).rejects.toThrow(StoppedError);

@@ -982,6 +982,7 @@ export const nb: Record<string, string> = {
   " on a phone screen": " på en telefonskjerm",
   "Taking back…": "Trekker tilbake…",
   "Edit last message": "Rediger siste melding",
+  "Show earlier messages": "Vis eldre meldinger",
   "Back": "Tilbake",
   "Next": "Neste",
   "Step": "Steg",

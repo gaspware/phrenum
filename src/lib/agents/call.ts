@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 
 import type { Db } from "@/db";
 import { projects } from "@/db/schema";
+import { msg } from "@/lib/i18n";
+import { isStopped } from "@/lib/stop/state";
 import type { Attachment } from "@/lib/images";
 import { imageTokens } from "@/lib/images/shared";
 import { projectEnv } from "@/lib/variables";
@@ -46,6 +48,14 @@ function describe(cause: unknown) {
   const reason = raw && redact(typeof raw === "string" ? raw : JSON.stringify(raw)).slice(0, MAX_REASON);
   const details = [error.statusCode && `HTTP ${error.statusCode}`, upstream].filter(Boolean).join(", ");
   return `${redact(message)}${details && ` (${details})`}${reason ? `: ${reason}` : ""}`;
+}
+
+/** A subclass, so that every caller that tells the user about a missing key tells them this too. */
+export class StoppedCallError extends MissingKeyError {
+  constructor() {
+    super("", "");
+    this.message = msg("Everything is stopped. Resume first.");
+  }
 }
 
 export class ProviderError extends Error {
@@ -192,6 +202,11 @@ export async function callAgent(db: Db, call: AgentCall, client: ModelClient = c
     }
   }
 
+  const [project] = await db.select({ ownerId: projects.userId, backups: projects.backupModels })
+    .from(projects).where(eq(projects.id, projectId));
+  // The only way to a model, so "Stop everything" holds for every kind of call.
+  if (await isStopped(db, account?.userId ?? project?.ownerId ?? userId)) throw new StoppedCallError();
+
   const slots = await getAgentSlots(db, projectId, userId);
   const agent = slots.find((s) => s.slot === slot)!;
   const { provider, model, effort, fast } = agent;
@@ -208,7 +223,6 @@ export async function callAgent(db: Db, call: AgentCall, client: ModelClient = c
   }
   if (pinned) throw failed;
 
-  const [project] = await db.select({ backups: projects.backupModels }).from(projects).where(eq(projects.id, projectId));
   const tried = new Set([`${primary.provider}/${primary.model}`]);
   /** A target that can be called now and has not been, with its key. */
   async function usable({ provider, model }: Target) {

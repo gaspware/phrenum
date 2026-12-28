@@ -43,7 +43,7 @@ account and the setup code. Virtualization must be on; 16 GB of RAM is advised, 
 
 ## You need
 
-- A server with Docker and Compose. 8 GB of RAM runs the default three sandboxes of 2 GB each only just; lower `SANDBOX_MAX_RUNNING` on less.
+- A server with Docker and Compose. 8 GB of RAM runs the default three sandboxes of 2 GB each only just. Together they never get more than the server's RAM less 1.5 GB (`SANDBOX_TOTAL_MEMORY_MB` sets another total): idle ones are stopped to make room, and tasks wait.
 - A domain with an A record for the server, and ports 80 and 443 open.
 - A GitHub account, and an API key from a model provider.
 
