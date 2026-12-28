@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A bigger editor**: highlighting for PHP, SQL, Java, Kotlin, Swift, C#, Rust and more; Tab indents, line wrap, text size and autosave; AI suggestions as you type (off by default) and “Change with AI” on a selection; outline and go to symbol; PHP code intelligence; undo single changes in the diff; picture preview, upload and download; maximise. PHP code intelligence needs a rebuilt sandbox image.
 - **Windows 11**: one PowerShell line installs Plenum for use on that computer (`install.ps1`).
 - **A tidier project**: the tabs come in four groups (Code, App, Agents and your code host), and the header’s buttons are in one menu. Committing, pull requests and releases are under Ship only. An empty chat can start a new app from an idea.
 - **Launch kit** (Ship, Launch): checks the live page for search and sharing previews, icons, robots, sitemap and a privacy page, and hands what is missing to an agent.

@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from "rea
 import { T, useT } from "@/lib/i18n/client";
 import { Button } from "@/components/ui/button";
 import { FILES_CHANGED } from "@/lib/files/signals";
-import type { Completion, Diagnostic, Location } from "@/lib/lsp/server";
+import type { Completion, Diagnostic, Location, Symbol } from "@/lib/lsp/server";
 import { useCommands } from "@/lib/ui/commands";
 import { setProblems } from "@/lib/ui/problems";
 import { scoped } from "@/lib/ui/scope";
@@ -19,12 +19,18 @@ import { useStored, writeStored } from "@/lib/ui/stored";
 
 import type { Place } from "./search";
 
-export const SUPPORTED = /\.([cm]?[jt]s|[jt]sx|pyi?)$/i;
+export const SUPPORTED = /\.([cm]?[jt]s|[jt]sx|pyi?|php)$/i;
 
 /** The protocol's completion kinds, as the icons CodeMirror has. */
 const ICONS: Record<number, string> = {
   2: "method", 3: "function", 4: "function", 5: "property", 6: "variable", 7: "class", 8: "interface",
   9: "namespace", 10: "property", 13: "enum", 14: "keyword", 20: "constant", 21: "constant", 22: "class", 25: "type",
+};
+
+/** The protocol's symbol kinds, which are numbered differently from completion kinds. */
+const SYMBOLS: Record<number, string> = {
+  2: "module", 3: "namespace", 5: "class", 6: "method", 7: "property", 8: "field", 9: "constructor", 10: "enum",
+  11: "interface", 12: "function", 13: "variable", 14: "constant", 22: "member", 23: "struct",
 };
 
 const recheck = StateEffect.define<null>();
@@ -55,8 +61,9 @@ export function Intelligence({ projectId, scope, path, view, loaded, configure, 
   const tr = useT();
   // Each language is switched on by itself, as each server takes memory of its own.
   const python = /\.pyi?$/i.test(path);
-  const language = python ? "Python" : "TypeScript";
-  const key = `plenum:lsp${python ? "-py" : ""}:${projectId}`;
+  const php = /\.php$/i.test(path);
+  const language = python ? "Python" : php ? "PHP" : "TypeScript";
+  const key = `plenum:lsp${python ? "-py" : php ? "-php" : ""}:${projectId}`;
   const enabled = useStored(key, false);
   const [busy, setBusy] = useState("");
   /** What an action came to, and what is wrong with the server; background answers only clear the latter. */
@@ -64,13 +71,15 @@ export function Intelligence({ projectId, scope, path, view, loaded, configure, 
   const [problem, setProblem] = useState("");
   const [outdated, setOutdated] = useState(false);
   const [references, setReferences] = useState<Location[]>();
+  const [symbols, setSymbols] = useState<Symbol[]>();
+  const [filter, setFilter] = useState("");
   const [renaming, setRenaming] = useState<{ at: number; name: string }>();
   /** The latest values, for extensions that outlive a render. */
   const latest = useRef({ unsaved, onOpen });
   useEffect(() => {
     latest.current = { unsaved, onOpen };
   });
-  const actions = useRef<{ definition: () => void; references: () => void; rename: () => void; apply: (name: string, at: number) => void; update: () => void }>(null);
+  const actions = useRef<{ outline: () => void; definition: () => void; references: () => void; rename: () => void; apply: (name: string, at: number) => void; update: () => void }>(null);
 
   useEffect(() => {
     const editor = view.current;
@@ -167,6 +176,7 @@ export function Intelligence({ projectId, scope, path, view, loaded, configure, 
       if (!target) return null;
       setBusy(label);
       setReferences(undefined);
+      setSymbols(undefined);
       setMessage("");
       const result = await ask<T>(kind, target, at ?? target.state.selection.main.head, more, setMessage);
       if (!closed) setBusy("");
@@ -189,6 +199,13 @@ export function Intelligence({ projectId, scope, path, view, loaded, configure, 
       if (!result) return;
       if (result.locations.length) return setReferences(result.locations);
       nothing(result.outside);
+    }
+    async function listSymbols() {
+      const result = await navigate<{ symbols: Symbol[] }>(tr("Reading the outline…"), "symbols");
+      if (!result) return;
+      if (!result.symbols.length) return setMessage(tr("Nothing found here."));
+      setFilter("");
+      setSymbols(result.symbols);
     }
     function rename() {
       const target = view.current;
@@ -225,7 +242,7 @@ export function Intelligence({ projectId, scope, path, view, loaded, configure, 
     }
 
     actions.current = {
-      definition: () => void definition(), references: () => void findReferences(), rename,
+      outline: () => void listSymbols(), definition: () => void definition(), references: () => void findReferences(), rename,
       apply: (name, at) => void apply(name, at), update: () => void update(),
     };
     const run = (action: () => void) => () => (action(), true);
@@ -263,6 +280,7 @@ export function Intelligence({ projectId, scope, path, view, loaded, configure, 
       setProblem("");
       setOutdated(false);
       setReferences(undefined);
+      setSymbols(undefined);
       setRenaming(undefined);
     };
   }, [enabled, loaded, projectId, scope, path, view, configure, language, tr]);
@@ -270,6 +288,7 @@ export function Intelligence({ projectId, scope, path, view, loaded, configure, 
   useCommands(() => (focused ? [
     { title: `${language} ${enabled ? "off" : "on"}`, run: () => writeStored(key, !enabled) },
     ...(enabled ? [
+      { title: tr("Go to symbol"), run: () => actions.current?.outline() },
       { title: tr("Go to definition"), keys: "F12", run: () => actions.current?.definition() },
       { title: tr("Find references"), keys: "Shift+F12", run: () => actions.current?.references() },
       { title: tr("Rename symbol"), keys: "F2", run: () => actions.current?.rename() },
@@ -286,13 +305,14 @@ export function Intelligence({ projectId, scope, path, view, loaded, configure, 
       <div className="flex flex-wrap items-center gap-1 sm:gap-2">
         <Button
           type="button" size="sm" variant={enabled ? "secondary" : "outline"} aria-pressed={enabled} className="max-sm:px-1.5"
-          title={tr("Code intelligence for {a0}: errors, completion and navigation. Uses up to {a1} MB in the sandbox.", { a0: python ? "Python" : "TypeScript and JavaScript", a1: python ? "a few hundred" : "500" })}
+          title={tr("Code intelligence for {a0}: errors, completion and navigation. Uses up to {a1} MB in the sandbox.", { a0: python ? "Python" : php ? "PHP" : "TypeScript and JavaScript", a1: python || php ? "a few hundred" : "500" })}
           onClick={() => writeStored(key, !enabled)}
         >
           {language} {enabled ? <T k={"on"} /> : <T k={"off"} />}
         </Button>
         {enabled && (
           <>
+            <Button type="button" size="sm" variant="ghost" className="max-sm:px-1.5" onClick={() => actions.current?.outline()}><T k="Outline" /></Button>
             <Button type="button" size="sm" variant="ghost" className="max-sm:px-1.5" title={tr("F12, or Ctrl+click")} onClick={() => actions.current?.definition()}><T k="Definition" /></Button>
             <Button type="button" size="sm" variant="ghost" className="max-sm:px-1.5" title={tr("Shift+F12")} onClick={() => actions.current?.references()}><T k="References" /></Button>
             <Button type="button" size="sm" variant="ghost" className="max-sm:px-1.5" title="F2" onClick={() => actions.current?.rename()}><T k="Rename" /></Button>
@@ -316,6 +336,34 @@ export function Intelligence({ projectId, scope, path, view, loaded, configure, 
           <Button type="submit" size="sm" disabled={!renaming.name.trim() || Boolean(busy)}><T k="Rename everywhere" /></Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => setRenaming(undefined)}><T k="Cancel" /></Button>
         </form>
+      )}
+      {symbols && (
+        <div className="rounded-md border" onKeyDown={(e) => e.key === "Escape" && setSymbols(undefined)}>
+          <div className="flex items-center gap-2 border-b px-2 py-1">
+            <input
+              autoFocus aria-label={tr("Find a symbol")} placeholder={tr("Find a symbol")} value={filter}
+              onChange={(e) => setFilter(e.target.value)} className="min-w-0 grow rounded-md border px-2 font-mono text-xs"
+            />
+            <Button type="button" size="sm" variant="ghost" onClick={() => setSymbols(undefined)}><T k="Close" /></Button>
+          </div>
+          <ul aria-label={tr("Outline")} className="max-h-56 overflow-auto">
+            {symbols.filter((s) => s.name.toLowerCase().includes(filter.trim().toLowerCase())).map((found) => (
+              <li key={`${found.line}:${found.character}:${found.name}`}>
+                <button
+                  type="button" className="hover:bg-muted flex w-full gap-2 px-2 py-0.5 text-left font-mono text-xs"
+                  style={{ paddingLeft: `${8 + found.depth * 12}px` }}
+                  onClick={() => {
+                    setSymbols(undefined);
+                    onOpen(path, { line: found.line + 1, column: found.character, length: found.length });
+                  }}
+                >
+                  <span className="text-muted-foreground w-20 shrink-0">{SYMBOLS[found.kind]}</span>
+                  <span className="truncate">{found.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {references && (
         <div className="rounded-md border">

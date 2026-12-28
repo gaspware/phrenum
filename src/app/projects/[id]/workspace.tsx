@@ -121,6 +121,8 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   /** Narrow screens keep the task bar in a drawer under the header. */
   const [drawer, setDrawer] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
+  /** On a wide screen, the editor area alone. */
+  const [wide, setWide] = useState(false);
   const [planTarget, setPlanTarget] = useState<HTMLElement | null>(null);
   const [hasPlan, setHasPlan] = useState(false);
   const terminalInput = useRef<TerminalHandle>(null);
@@ -130,7 +132,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   const { listing, error } = files;
   const tabs = useTabs(projectId, scope);
   useEffect(() => linkWindows(projectId, scope), [projectId, scope]);
-  const fileActions = useFileActions({ projectId, scope, tabs, onOpen: (next) => open(next) });
+  const fileActions = useFileActions({ projectId, scope, tabs, paths: files.listing?.paths, onOpen: (next) => open(next) });
   const ci = useCi(projectId);
   const githubAlert = useGitHubAlert(projectId, scope);
   const offered = (vibe ? VIBE_VIEWS.filter((name) => name !== "plan" || hasPlan) : VIEWS.map((v) => v.id))
@@ -275,6 +277,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   useShortcut("quickOpen", () => setQuickOpen(!vibe));
   function focusTerminal() {
     if (vibe) return;
+    setWide(false);
     setMobile("terminal");
     requestAnimationFrame(() => terminalInput.current?.focus());
   }
@@ -283,6 +286,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
     ...(terminalProject ? [] : [{ title: tr("Turn on vibe mode"), run: toggleVibe }]),
     { title: tr("Go to the terminal"), keys: SHORTCUTS.terminal.label, run: focusTerminal },
     { title: tr("Open the editor in its own window"), run: popOut },
+    ...(vibe ? [] : [{ title: wide ? tr("Show all panels") : tr("Maximise the editor"), run: () => setWide(!wide) }]),
     // The rest of the app, which has no header here.
     ...APP_PAGES.map(([href, label]) => ({ title: tr("Go to: {page}", { page: tr(label) }), run: () => router.push(href) })),
   ]);
@@ -427,20 +431,22 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
           "flex min-h-0 flex-1 flex-col lg:grid lg:grid-rows-[minmax(0,1fr)]",
           vibe
             ? "lg:grid-cols-[minmax(0,1fr)_auto_minmax(14rem,var(--chat))]"
+            : wide
+            ? "lg:grid-cols-[minmax(0,1fr)]"
             : terminalProject
               ? "lg:grid-cols-[minmax(8rem,var(--tree))_auto_minmax(0,1fr)_auto_minmax(20rem,var(--claude))]"
               : "lg:grid-cols-[minmax(8rem,var(--tree))_auto_minmax(0,1fr)_auto_minmax(14rem,var(--chat))]",
         )}
       >
-        <section aria-label={tr("Files")} className={cn(panel(mobile === "files"), "bg-card flex-1 gap-2 p-2", vibe && "hidden!")}>
+        <section aria-label={tr("Files")} className={cn(panel(mobile === "files"), "bg-card flex-1 gap-2 p-2", vibe && "hidden!", wide && !vibe && "lg:hidden!")}>
           {vibe ? null : ready ? (
             <Sidebar
               key={scope} projectId={projectId} scope={scope} tabs={tabs} files={files} actions={fileActions}
-              onOpen={open} onReveal={reveal} onQuickOpen={() => setQuickOpen(true)} onSearch={() => setMobile("files")}
+              onOpen={open} onReveal={reveal} onQuickOpen={() => setQuickOpen(true)} onSearch={() => { setWide(false); setMobile("files"); }}
             />
           ) : <NoCheckout />}
         </section>
-        {!vibe && (
+        {!vibe && !wide && (
           <ResizeHandle label={tr("File tree width")} axis="x" direction={1} size={treeWidth} min={128} max={480}
             onResize={(size) => writeStored("plenum:size:tree", size)} />
         )}
@@ -483,6 +489,15 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
                 </button>
               ))}
             </div>
+              {!vibe && (
+                <Button
+                  type="button" size="sm" variant={wide ? "secondary" : "ghost"} aria-pressed={wide} className="mr-1 hidden shrink-0 lg:inline-flex"
+                  title={wide ? tr("Show all panels") : tr("Maximise the editor")} aria-label={tr("Maximise the editor")}
+                  onClick={() => setWide(!wide)}
+                >
+                  {wide ? "⤡" : "⤢"}
+                </Button>
+              )}
               {!vibe && unused.length > 0 && (
                 <select
                   aria-label={tr("More tabs")} value="" onChange={(e) => setView(e.target.value as ViewId)}
@@ -576,29 +591,33 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
               <CiPanel projectId={projectId} failures={ci.failures} />
             </div>
           </section>
-          {!vibe && !terminalProject && (
+          {!vibe && !wide && !terminalProject && (
             <ResizeHandle label={tr("Terminal height")} axis="y" direction={-1} size={terminalHeight} min={96} max={640}
               onResize={(size) => writeStored("plenum:size:terminal", size)} />
           )}
           {/* Hidden, not removed: a shell only starts once its panel is on screen. */}
           {!terminalProject && (
-            <div className={cn(panel(mobile === "terminal"), "flex-1 p-2 lg:h-(--terminal) lg:flex-none", vibe && "hidden!")}>
+            <div className={cn(panel(mobile === "terminal"), "flex-1 p-2 lg:h-(--terminal) lg:flex-none", vibe && "hidden!", wide && !vibe && "lg:hidden!")}>
               {terminal}
             </div>
           )}
         </div>
         {terminalProject ? (
           <>
-            <ResizeHandle label={tr("Terminal width")} axis="x" direction={-1} size={claudeWidth} min={320} max={960}
-              onResize={(size) => writeStored("plenum:size:claude", size)} />
-            <section aria-label={tr("Terminal agent")} className={cn(panel(mobile === "terminal"), "flex-1 p-2")}>
+            {!wide && (
+              <ResizeHandle label={tr("Terminal width")} axis="x" direction={-1} size={claudeWidth} min={320} max={960}
+                onResize={(size) => writeStored("plenum:size:claude", size)} />
+            )}
+            <section aria-label={tr("Terminal agent")} className={cn(panel(mobile === "terminal"), "flex-1 p-2", wide && "lg:hidden!")}>
               {terminal}
             </section>
           </>
         ) : (<>
-        <ResizeHandle label={tr("Chat width")} axis="x" direction={-1} size={chatWidth} min={224} max={720}
-          onResize={(size) => writeStored("plenum:size:chat", size)} />
-        <section aria-label={tr("Chat")} className={cn(panel(mobile === "chat"), "bg-card flex-1 gap-2 p-2 lg:p-3")}>
+        {(vibe || !wide) && (
+          <ResizeHandle label={tr("Chat width")} axis="x" direction={-1} size={chatWidth} min={224} max={720}
+            onResize={(size) => writeStored("plenum:size:chat", size)} />
+        )}
+        <section aria-label={tr("Chat")} className={cn(panel(mobile === "chat"), "bg-card flex-1 gap-2 p-2 lg:p-3", wide && !vibe && "lg:hidden!")}>
           {claudeChat && (
             <div className="flex gap-1" role="group" aria-label={tr("Who to chat with")}>
               {[false, true].map((kind) => (
