@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { PGlite } from "@electric-sql/pglite";
 import { APICallError, RetryError } from "ai";
 import { drizzle } from "drizzle-orm/pglite";
@@ -8,7 +9,7 @@ import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 
 import {
-  BudgetError, countSubagentCall, createRun, DEFAULT_LIMITS, saveAccountLimits, saveLimits, usageTotals,
+  BudgetError, conversationUsage, countSubagentCall, createRun, DEFAULT_LIMITS, saveAccountLimits, saveLimits, usageTotals,
 } from "./budget";
 import { callAgent, MissingKeyError, ProviderError, type AgentCall } from "./call";
 import type { ModelClient, ModelResponse } from "./client";
@@ -106,6 +107,13 @@ describe("project settings", () => {
       form.set(name, "5");
     }
     expect(parseSettings(form)?.limits).toMatchObject({ runTokens: 5, runUsd: null });
+    for (const [typed, tokens] of [["", null], ["Unlimited", null], ["200k", 200_000], ["1,5M", 1_500_000], ["2 000 000", 2_000_000]] as const) {
+      form.set("runTokens", typed);
+      expect(parseSettings(form)?.limits.runTokens).toBe(tokens);
+    }
+    form.set("runTokens", "lots");
+    expect(parseSettings(form)).toBeNull();
+    form.set("runTokens", "5");
     form.set("maxSteps", "-1");
     expect(parseSettings(form)).toBeNull();
     form.set("maxSteps", "1");
@@ -133,6 +141,15 @@ describe("usage and budgets", () => {
     const client = fake();
     await expect(callAgent(db, call, client)).rejects.toMatchObject({ name: "BudgetError", limit });
     expect(client).not.toHaveBeenCalled();
+  });
+
+  it("runs on without a token limit, and sums a conversation's usage", async () => {
+    await saveLimits(db, call.projectId, { ...DEFAULT_LIMITS, runTokens: null, projectTokens: null });
+    await callAgent(db, call, fake());
+    const [conversation] = await db.insert(schema.conversations).values({ projectId: call.projectId, title: "t" }).returning();
+    await db.update(schema.runs).set({ conversationId: conversation.id }).where(eq(schema.runs.id, call.runId));
+    await expect(conversationUsage(db, call.projectId, conversation.id)).resolves
+      .toMatchObject({ chat: { tokens: 150 }, run: { tokens: 150, limit: null } });
   });
 
   it.each([

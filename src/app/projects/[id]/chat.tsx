@@ -26,6 +26,7 @@ import { describesApp, guessMode } from "@/lib/start-box";
 import { AttachButton, AttachmentTray, Thumbnail, useAttachments, useVision } from "./attachments";
 import { AlertPrompt } from "./alert-prompt";
 import { CompareStart } from "./compare";
+import { ChatUsage } from "./chat-usage";
 import { MemoryCard, useNotes } from "./memory-card";
 import { MentionButton, useMentions, type ProjectFiles } from "./mentions";
 import { MessageText, type FileLinks } from "./message";
@@ -728,6 +729,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
           <Button type="submit" title={tr("Send (Ctrl/⌘+Enter)")} disabled={sending || attachments.busy || blind}>{sending ? <T k={"Sending…"} /> : <T k={"Send"} />}</Button>
         )}
       </form>
+      {conversationId && <ChatUsage projectId={projectId} conversationId={conversationId} changed={`${events.length}:${running}`} />}
     </div>
   );
 }

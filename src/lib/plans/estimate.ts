@@ -86,6 +86,6 @@ export async function estimatePlan(db: Db, projectId: string, userId: string, co
     builds: past?.builds ?? 0,
     tokens: [Math.round(tokens * low), Math.round(tokens * high)],
     usd: unpriced ? null : [usd * low, usd * high],
-    overBudget: tokens * high > limits.runTokens || (!unpriced && limits.runUsd !== null && usd * high > limits.runUsd),
+    overBudget: (limits.runTokens !== null && tokens * high > limits.runTokens) || (!unpriced && limits.runUsd !== null && usd * high > limits.runUsd),
   };
 }

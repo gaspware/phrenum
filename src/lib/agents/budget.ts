@@ -1,4 +1,4 @@
-import { and, count, eq, gte, lt, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 
 import type { Db } from "@/db";
 import { accountLimits, memberLimits, modelUsage, projectLimits, projects, runs, users } from "@/db/schema";
@@ -91,6 +91,20 @@ const totals = {
   calls: count(),
 };
 
+/** What a conversation has used, and its latest run against that run's token limit (null is unlimited). */
+export async function conversationUsage(db: Db, projectId: string, conversationId: string) {
+  const ofConversation = and(eq(runs.projectId, projectId), eq(runs.conversationId, conversationId));
+  const [chat] = await db.select(totals).from(modelUsage)
+    .where(inArray(modelUsage.runId, db.select({ id: runs.id }).from(runs).where(ofConversation)));
+  const [latest] = await db.select().from(runs).where(ofConversation).orderBy(desc(runs.createdAt)).limit(1);
+  const run = latest ? await usageTotals(db, "runId", latest.id) : null;
+  const caps = [(await getLimits(db, projectId)).runTokens, latest?.maxTokens].filter((cap) => typeof cap === "number");
+  return {
+    chat: { tokens: chat.inputTokens + chat.outputTokens, costUsd: chat.costUsd },
+    run: run && { tokens: run.inputTokens + run.outputTokens, limit: caps.length ? Math.min(...caps) : null },
+  };
+}
+
 /** Token and estimated cost totals, including calls still in flight. */
 export async function usageTotals(db: Db, column: "projectId" | "runId", id: string) {
   const [row] = await db.select(totals).from(modelUsage).where(eq(modelUsage[column], id));
@@ -137,8 +151,8 @@ export async function reserveCall(db: Db, call: Call) {
     const [own] = await tx.select({ maxTokens: runs.maxTokens, maxUsd: runs.maxUsd }).from(runs)
       .where(eq(runs.id, call.runId));
     if (own?.maxTokens != null && over(run, own.maxTokens)) throw new BudgetError("task token budget");
-    if (over(run, limits.runTokens)) throw new BudgetError("run token budget");
-    if (over(project, limits.projectTokens)) throw new BudgetError("project token budget");
+    if (limits.runTokens !== null && over(run, limits.runTokens)) throw new BudgetError("run token budget");
+    if (limits.projectTokens !== null && over(project, limits.projectTokens)) throw new BudgetError("project token budget");
     if (costUsd !== null) {
       if (account.monthlyUsd !== null && month.costUsd + costUsd > account.monthlyUsd) {
         throw new BudgetError("monthly cost cap");

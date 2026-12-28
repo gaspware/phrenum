@@ -17,6 +17,7 @@ import { getLimits, usageTotals, type Limits } from "@/lib/agents/budget";
 import { discoverModels } from "@/lib/agents/discovery";
 import { BUILT_INS, MAX_CUSTOM_CHARS, SCOPES } from "@/lib/agents/instructions";
 import { findOwnProject } from "@/lib/agents/project";
+import { tokenField } from "@/lib/usage/format";
 import { getAgentSlots } from "@/lib/agents/slots";
 import { listHosts } from "@/lib/network/policy";
 import { androidConfig, enabledAgents } from "@/sandbox/config";
@@ -57,8 +58,8 @@ export const dynamic = "force-dynamic";
 export const generateMetadata = async () => ({ title: (await getT())(msg("Project settings")) });
 
 const LIMITS: [keyof Limits, string][] = [
-  ["runTokens", msg("Run token budget")],
-  ["projectTokens", msg("Project token budget")],
+  ["runTokens", msg("Tokens per run")],
+  ["projectTokens", msg("Tokens for the project, all time")],
   ["runUsd", msg("Run budget, estimated USD (optional)")],
   ["projectUsd", msg("Project budget, estimated USD (optional)")],
   ["maxSteps", msg("Model steps per run")],
@@ -133,14 +134,20 @@ export default async function ProjectSettings({ params, searchParams }: PageProp
           ))}
           <details className="bg-card rounded-xl border p-4 shadow-xs">
             <summary className="cursor-pointer font-semibold"><T k="Budgets and limits" /></summary>
+            <p className="text-muted-foreground mt-3 text-sm"><T k="A run is everything that follows one message. Write tokens as 200k or 2M. Leave a token or USD field empty for unlimited." /></p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {LIMITS.map(([name, label]) => (
               <label key={name}>
                 {tr(label)}
-                <input
-                  type="number" name={name} min={0} step={name.endsWith("Usd") ? "any" : 1}
-                  required={!name.endsWith("Usd")} defaultValue={limits[name] ?? ""} className={field}
-                />
+                {name === "runTokens" || name === "projectTokens" ? (
+                  <input name={name} defaultValue={tokenField(limits[name])} placeholder={tr("Unlimited")} className={field} />
+                ) : (
+                  <input
+                    type="number" name={name} min={0} step={name.endsWith("Usd") ? "any" : 1}
+                    required={!name.endsWith("Usd")} defaultValue={limits[name] ?? ""}
+                    placeholder={name.endsWith("Usd") ? tr("Unlimited") : undefined} className={field}
+                  />
+                )}
               </label>
             ))}
             </div>

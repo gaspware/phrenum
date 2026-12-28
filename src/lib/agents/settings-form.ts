@@ -18,6 +18,21 @@ export function parseBackups(value: string): Target[] | null {
   return lines.length <= MAX_BACKUPS && targets.every((t) => t !== null) ? targets : null;
 }
 
+/**
+ * A token limit as typed: "200000", "200 000", "200k" or "1.5M". Empty or "unlimited" is null,
+ * which is no limit. Undefined if it is none of these.
+ */
+export function parseTokens(value: string): number | null | undefined {
+  let text = value.replace(/\s/g, "").toLowerCase();
+  if (!text || text === "unlimited" || text === "ubegrenset") return null;
+  if (/^\d{1,3}([.,]\d{3})+$/.test(text)) text = text.replace(/[.,]/g, "");
+  const match = /^(\d+(?:[.,]\d+)?)([km]?)$/.exec(text);
+  if (!match) return undefined;
+  const scale = match[2] === "m" ? 1_000_000 : match[2] === "k" ? 1_000 : 1;
+  const tokens = Math.round(Number(match[1].replace(",", ".")) * scale);
+  return tokens <= 2_000_000_000 ? tokens : undefined;
+}
+
 /** The ticked versions among those the sandbox has. */
 export const parsePhpVersions = (form: FormData) => PHP_VERSIONS.filter((v) => form.getAll("phpVersions").includes(v));
 
@@ -43,6 +58,12 @@ export function parseSettings(
     valid &&= Number(raw) >= 0 && Number.isFinite(Number(raw));
     return Number(raw);
   };
+  const budget = (name: string) => {
+    const tokens = parseTokens(String(form.get(name) ?? ""));
+    // A field that was not sent must not lift the limit.
+    valid &&= form.has(name) && tokens !== undefined;
+    return tokens ?? null;
+  };
   const slots = SLOTS.map((slot) => {
     const provider = text(`${slot}.provider`);
     valid &&= isProvider(provider);
@@ -57,8 +78,8 @@ export function parseSettings(
     return agent;
   });
   const limits: Limits = {
-    runTokens: whole("runTokens"),
-    projectTokens: whole("projectTokens"),
+    runTokens: budget("runTokens"),
+    projectTokens: budget("projectTokens"),
     runUsd: dollars("runUsd"),
     projectUsd: dollars("projectUsd"),
     maxSteps: whole("maxSteps"),

@@ -594,8 +594,9 @@ export const plugins = pgTable(
 /** No row means the defaults in lib/agents/budget.ts. */
 export const projectLimits = pgTable("project_limits", {
   projectId: uuid().primaryKey().references(() => projects.id, { onDelete: "cascade" }),
-  runTokens: integer().notNull(),
-  projectTokens: integer().notNull(),
+  /** Null is unlimited, as for the cost limits. */
+  runTokens: integer(),
+  projectTokens: integer(),
   runUsd: doublePrecision(),
   projectUsd: doublePrecision(),
   maxSteps: integer().notNull(),
