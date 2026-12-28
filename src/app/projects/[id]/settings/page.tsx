@@ -13,11 +13,11 @@ import { Automations } from "./automations";
 import { Trackers } from "./trackers";
 import { getDb } from "@/db";
 import { runs } from "@/db/schema";
-import { DEFAULT_LIMITS, getLimits, usageTotals, type Limits } from "@/lib/agents/budget";
+import { DEFAULT_LIMITS, getLimits, usageTotals, weekStart, type Limits } from "@/lib/agents/budget";
 import { discoverModels } from "@/lib/agents/discovery";
 import { BUILT_INS, MAX_CUSTOM_CHARS, SCOPES } from "@/lib/agents/instructions";
 import { findOwnProject } from "@/lib/agents/project";
-import { tokenField } from "@/lib/usage/format";
+import { formatTokens, tokenField } from "@/lib/usage/format";
 import { getAgentSlots } from "@/lib/agents/slots";
 import { listHosts } from "@/lib/network/policy";
 import { androidConfig, enabledAgents } from "@/sandbox/config";
@@ -60,9 +60,9 @@ export const generateMetadata = async () => ({ title: (await getT())(msg("Projec
 
 const LIMITS: [keyof Limits, string][] = [
   ["runTokens", msg("Tokens per run")],
-  ["projectTokens", msg("Tokens for the project, all time")],
+  ["projectTokens", msg("Project tokens per week")],
   ["runUsd", msg("Run budget, estimated USD (optional)")],
-  ["projectUsd", msg("Project budget, estimated USD (optional)")],
+  ["projectUsd", msg("Project budget, estimated USD, all time (optional)")],
   ["maxSteps", msg("Model steps per run")],
   ["maxSubagentCalls", msg("Sub-agent calls per run")],
   ["ciRepairAttempts", msg("CI repair attempts")],
@@ -87,6 +87,7 @@ export default async function ProjectSettings({ params, searchParams }: PageProp
   const placement = computers.length > 0 || Boolean(project.runnerId);
   const [run] = await db.select().from(runs).where(eq(runs.projectId, project.id))
     .orderBy(desc(runs.createdAt)).limit(1);
+  const week = await usageTotals(db, "projectId", project.id, weekStart());
   const totals = [
     ...(run ? [[tr("Current run"), await usageTotals(db, "runId", run.id)] as const] : []),
     [tr("Project"), await usageTotals(db, "projectId", project.id)] as const,
@@ -102,6 +103,12 @@ export default async function ProjectSettings({ params, searchParams }: PageProp
               <T k="{label}: {a1} tokens, about ${a2} (estimate)" v={{ label: label, a1: (t.inputTokens + t.outputTokens).toLocaleString("en-US"), a2: t.costUsd.toFixed(2) }} />
             </span>
           ))}
+          <span className="block">
+            {limits.projectTokens === null
+              ? <T k="This week: {used} tokens, no limit" v={{ used: formatTokens(week.inputTokens + week.outputTokens) }} />
+              : <T k="This week: {used} of {max} tokens" v={{ used: formatTokens(week.inputTokens + week.outputTokens), max: formatTokens(limits.projectTokens) }} />}
+            {". "}<T k="The week starts again on Monday at 00:00 UTC." />
+          </span>
           <a className="underline" href="/usage"><T k="Usage across projects and monthly cap" /></a>
         </p>}
       <SettingsSections

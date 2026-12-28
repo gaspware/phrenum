@@ -25,7 +25,8 @@ export function ChatUsage({ projectId, conversationId, changed }: { projectId: s
 
   // Claude Code and other terminal agents are billed elsewhere, so there may be nothing to show.
   if (!usage?.run || !usage.chat.tokens) return null;
-  const { run, chat } = usage;
+  const { run, chat, week } = usage;
+  const resets = new Date(week.resetsAt).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
   return (
     <p className="text-muted-foreground text-xs">
       {run.limit === null
@@ -33,6 +34,10 @@ export function ChatUsage({ projectId, conversationId, changed }: { projectId: s
         : <T k="Last run: {used} of {max} tokens" v={{ used: formatTokens(run.tokens), max: formatTokens(run.limit) }} />}
       {" · "}
       <T k="This chat: {used} tokens, about {cost}" v={{ used: formatTokens(chat.tokens), cost: formatUsd(chat.costUsd) }} />
+      {" · "}
+      {week.limit === null
+        ? <T k="This week: {used} tokens, no limit" v={{ used: formatTokens(week.tokens) }} />
+        : <T k="This week: {used} of {max} tokens, resets {when}" v={{ used: formatTokens(week.tokens), max: formatTokens(week.limit), when: resets }} />}
       {" · "}
       <Link className="underline" href={`/projects/${projectId}/settings`}><T k="Limits" /></Link>
     </p>

@@ -8,8 +8,9 @@ import { estimateCost, type CacheUse, type Slot, type Target } from "./models";
 export type Limits = Omit<typeof projectLimits.$inferSelect, "projectId">;
 
 export const DEFAULT_LIMITS: Limits = {
-  runTokens: 200_000,
-  projectTokens: 2_000_000,
+  runTokens: 10_000_000,
+  /** A week, see `weekStart`. */
+  projectTokens: 100_000_000,
   runUsd: null,
   projectUsd: null,
   maxSteps: 40,
@@ -18,7 +19,7 @@ export const DEFAULT_LIMITS: Limits = {
 };
 
 export type LimitName =
-  "run token budget" | "project token budget" | "run cost budget" | "project cost budget" |
+  "run token budget" | "weekly project token budget" | "run cost budget" | "project cost budget" |
   "model step limit" | "sub-agent call limit" | "monthly cost cap" | "monthly token cap" |
   "member cost budget" | "member token budget" | "task token budget" | "task cost budget";
 
@@ -78,6 +79,14 @@ export async function saveMemberLimits(db: Db, userId: string, limits: MemberLim
 /** Months are calendar months in UTC. */
 export const monthStart = (now = new Date()) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth()));
 
+/** The project token budget counts from Monday 00:00 UTC. */
+export function weekStart(now = new Date()) {
+  const sinceMonday = (now.getUTCDay() + 6) % 7;
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - sinceMonday));
+}
+
+export const weekEnd = (now = new Date()) => new Date(weekStart(now).getTime() + 7 * 86_400_000);
+
 /** Call before starting a sub-agent. */
 export async function countSubagentCall(db: Db, runId: string) {
   const [run] = await db.select().from(runs).where(eq(runs.id, runId));
@@ -101,16 +110,20 @@ export async function conversationUsage(db: Db, projectId: string, conversationI
     .where(inArray(modelUsage.runId, db.select({ id: runs.id }).from(runs).where(ofConversation)));
   const [latest] = await db.select().from(runs).where(ofConversation).orderBy(desc(runs.createdAt)).limit(1);
   const run = latest ? await usageTotals(db, "runId", latest.id) : null;
-  const caps = [(await getLimits(db, projectId)).runTokens, latest?.maxTokens].filter((cap) => typeof cap === "number");
+  const week = await usageTotals(db, "projectId", projectId, weekStart());
+  const limits = await getLimits(db, projectId);
+  const caps = [limits.runTokens, latest?.maxTokens].filter((cap) => typeof cap === "number");
   return {
     chat: { tokens: chat.inputTokens + chat.outputTokens, costUsd: chat.costUsd },
     run: run && { tokens: run.inputTokens + run.outputTokens, limit: caps.length ? Math.min(...caps) : null },
+    week: { tokens: week.inputTokens + week.outputTokens, limit: limits.projectTokens, resetsAt: weekEnd().toISOString() },
   };
 }
 
 /** Token and estimated cost totals, including calls still in flight. */
-export async function usageTotals(db: Db, column: "projectId" | "runId", id: string) {
-  const [row] = await db.select(totals).from(modelUsage).where(eq(modelUsage[column], id));
+export async function usageTotals(db: Db, column: "projectId" | "runId", id: string, since?: Date) {
+  const [row] = await db.select(totals).from(modelUsage)
+    .where(and(eq(modelUsage[column], id), since && gte(modelUsage.createdAt, since)));
   return row;
 }
 
@@ -138,6 +151,7 @@ export async function reserveCall(db: Db, call: Call) {
     const member = await getMemberLimits(tx, userId);
     const run = await usageTotals(tx, "runId", call.runId);
     const project = await usageTotals(tx, "projectId", call.projectId);
+    const week = await usageTotals(tx, "projectId", call.projectId, weekStart());
     const [month] = await tx.select(totals).from(modelUsage)
       .where(and(eq(modelUsage.userId, userId), gte(modelUsage.createdAt, monthStart())));
     const tokens = call.inputTokens + call.outputTokens;
@@ -158,7 +172,9 @@ export async function reserveCall(db: Db, call: Call) {
       .where(eq(runs.id, call.runId));
     if (own?.maxTokens != null && over(run, own.maxTokens)) throw reached("task token budget", run, own.maxTokens);
     if (limits.runTokens !== null && over(run, limits.runTokens)) throw reached("run token budget", run, limits.runTokens);
-    if (limits.projectTokens !== null && over(project, limits.projectTokens)) throw reached("project token budget", project, limits.projectTokens);
+    if (limits.projectTokens !== null && over(week, limits.projectTokens)) {
+      throw reached("weekly project token budget", week, limits.projectTokens);
+    }
     if (costUsd !== null) {
       if (account.monthlyUsd !== null && month.costUsd + costUsd > account.monthlyUsd) {
         throw new BudgetError("monthly cost cap");
