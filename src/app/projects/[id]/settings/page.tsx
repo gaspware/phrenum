@@ -13,7 +13,7 @@ import { Automations } from "./automations";
 import { Trackers } from "./trackers";
 import { getDb } from "@/db";
 import { runs } from "@/db/schema";
-import { getLimits, usageTotals, type Limits } from "@/lib/agents/budget";
+import { DEFAULT_LIMITS, getLimits, usageTotals, type Limits } from "@/lib/agents/budget";
 import { discoverModels } from "@/lib/agents/discovery";
 import { BUILT_INS, MAX_CUSTOM_CHARS, SCOPES } from "@/lib/agents/instructions";
 import { findOwnProject } from "@/lib/agents/project";
@@ -49,6 +49,7 @@ import { Network } from "./network";
 import { ProjectType } from "./project-type";
 import { Quality } from "./quality";
 import { SettingsForm } from "./settings-form";
+import { TokenField } from "./token-field";
 import { SftpDeploy } from "./sftp";
 import { Repositories } from "./repositories";
 import { Sharing } from "./sharing";
@@ -134,20 +135,21 @@ export default async function ProjectSettings({ params, searchParams }: PageProp
           ))}
           <details className="bg-card rounded-xl border p-4 shadow-xs">
             <summary className="cursor-pointer font-semibold"><T k="Budgets and limits" /></summary>
-            <p className="text-muted-foreground mt-3 text-sm"><T k="A run is everything that follows one message. Write tokens as 200k or 2M. Leave a token or USD field empty for unlimited." /></p>
+            <p className="text-muted-foreground mt-3 text-sm"><T k="A run is everything that follows one message. Write tokens as 200k or 2M. Tick Unlimited, or leave a USD field empty, for no limit." /></p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {LIMITS.map(([name, label]) => (
+            {LIMITS.map(([name, label]) => name === "runTokens" || name === "projectTokens" ? (
+              <TokenField
+                key={name} name={name} label={tr(label)} value={tokenField(limits[name])}
+                fallback={tokenField(DEFAULT_LIMITS[name])} className={field}
+              />
+            ) : (
               <label key={name}>
                 {tr(label)}
-                {name === "runTokens" || name === "projectTokens" ? (
-                  <input name={name} defaultValue={tokenField(limits[name])} placeholder={tr("Unlimited")} className={field} />
-                ) : (
-                  <input
-                    type="number" name={name} min={0} step={name.endsWith("Usd") ? "any" : 1}
-                    required={!name.endsWith("Usd")} defaultValue={limits[name] ?? ""}
-                    placeholder={name.endsWith("Usd") ? tr("Unlimited") : undefined} className={field}
-                  />
-                )}
+                <input
+                  type="number" name={name} min={0} step={name.endsWith("Usd") ? "any" : 1}
+                  required={!name.endsWith("Usd")} defaultValue={limits[name] ?? ""}
+                  placeholder={name.endsWith("Usd") ? tr("Unlimited") : undefined} className={field}
+                />
               </label>
             ))}
             </div>

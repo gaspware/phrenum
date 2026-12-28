@@ -2751,7 +2751,7 @@ export const nb: Record<string, string> = {
   "Maximise the editor": "Maksimer editoren",
   "Tokens per run": "Tokens per kjøring",
   "Tokens for the project, all time": "Tokens for hele prosjektet, totalt",
-  "A run is everything that follows one message. Write tokens as 200k or 2M. Leave a token or USD field empty for unlimited.": "En kjøring er alt som følger av én melding. Skriv tokens som 200k eller 2M. La et token- eller USD-felt stå tomt for ubegrenset.",
+  "A run is everything that follows one message. Write tokens as 200k or 2M. Tick Unlimited, or leave a USD field empty, for no limit.": "En kjøring er alt som følger av én melding. Skriv tokens som 200k eller 2M. Kryss av for Ubegrenset, eller la et USD-felt stå tomt, for ingen grense.",
   "Unlimited": "Ubegrenset",
   "Last run: {used} tokens, no limit": "Siste kjøring: {used} tokens, ingen grense",
   "Last run: {used} of {max} tokens": "Siste kjøring: {used} av {max} tokens",
