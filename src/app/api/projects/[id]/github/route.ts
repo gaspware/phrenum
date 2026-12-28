@@ -5,7 +5,7 @@ import { withForge } from "@/lib/forges";
 import { isOtherForge } from "@/lib/forges/config";
 import { github } from "@/lib/github";
 import { githubApp, GitHubConfigError, GitHubRequestError } from "@/lib/github-app";
-import { branchStatus, describeWork, linkPullRequests, openPullRequest, pullBranch, pushBranch, separateBranch, startFresh, updateBranch } from "@/lib/publish";
+import { branchStatus, describeWork, linkPullRequests, moveWork, openPullRequest, pullBranch, pushBranch, separateBranch, startFresh, updateBranch } from "@/lib/publish";
 import { writeText } from "@/lib/publish-text";
 import { dropCheckpoints } from "@/lib/runs/checkpoints";
 import { BRANCH } from "@/lib/projects/create";
@@ -38,7 +38,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/proj
   const title = typeof body?.title === "string" ? body.title.trim() : "";
   const description = typeof body?.body === "string" ? body.body : "";
 
-  if (!["status", "update", "push", "pull-request", "fresh", "suggest", "start", "issues", "fix-alert", "branches", "pull", "separate"].includes(action)) {
+  if (!["status", "update", "push", "pull-request", "fresh", "suggest", "start", "issues", "fix-alert", "branches", "pull", "separate", "move"].includes(action)) {
     return new Response("Invalid action", { status: 400 });
   }
   if (["push", "pull-request", "fresh", "fix-alert"].includes(action) && !confirmed) {
@@ -47,11 +47,11 @@ export async function POST(request: Request, { params }: RouteContext<"/api/proj
   if (action === "pull-request" && (!title || title.length > 256 || description.length > 60_000)) {
     return new Response(msg("Invalid title or description"), { status: 400 });
   }
-  if (["update", "push", "fresh", "pull", "separate"].includes(action) && isRunActive(project.workspace)) {
+  if (["update", "push", "fresh", "pull", "separate", "move"].includes(action) && isRunActive(project.workspace)) {
     return new Response(msg("Wait for the run to finish, or stop it."), { status: 409 });
   }
 
-  if (extra && ["start", "issues", "fix-alert", "separate"].includes(action)) {
+  if (extra && ["start", "issues", "fix-alert", "separate", "move"].includes(action)) {
     return new Response("Invalid action", { status: 400 });
   }
 
@@ -92,6 +92,14 @@ export async function POST(request: Request, { params }: RouteContext<"/api/proj
       }
       const moved = await separateBranch(deps, project);
       await recordAudit(db, project, "commit", `Moved changes to ${moved.branch}`, user.login);
+      return Response.json(moved);
+    }
+    if (action === "move") {
+      if ((await listProjectRepositories(db, project.id)).length) {
+        return new Response(msg("Not available for tasks across several repositories."), { status: 409 });
+      }
+      const moved = await moveWork(deps, project, await commitAuthor(db, user.id, forge.github));
+      await recordAudit(db, project, "commit", `Moved work to ${moved.branch}`, user.login);
       return Response.json(moved);
     }
     if (action === "suggest") {

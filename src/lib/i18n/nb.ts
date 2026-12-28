@@ -2775,4 +2775,7 @@ export const nb: Record<string, string> = {
   "These changes build on commits that are not in {0}, so they cannot be separated.": "Endringene bygger på commits som ikke finnes i {0}, så de kan ikke skilles ut.",
   "Your new changes touch what has since changed on {0}, so nothing was moved. Ask an agent to move them over.": "De nye endringene dine berører noe som har blitt endret på {0} siden, så ingenting ble flyttet. Be en agent flytte dem over.",
   "The merged pull request has commits this task does not have.": "Den sammenslåtte pull requesten har commits som denne oppgaven ikke har.",
+  "Finish or abort the merge first.": "Fullfør eller avbryt sammenslåingen først.",
+  "Your uncommitted changes do not fit on {0}. Commit them first.": "De uncommittede endringene passer ikke på {0}. Commit dem først.",
+  "The work conflicts with {0}. Ask an agent to merge it.": "Arbeidet er i konflikt med {0}. Be en agent slå det sammen.",
 };

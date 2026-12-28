@@ -11,6 +11,8 @@ export type Status = {
   merging: boolean;
   /** The branch still carries commits of a merged pull request. */
   stale?: boolean;
+  /** The branch the checkout is on, when the work cannot be published from there. */
+  elsewhere?: string;
   commits: { sha: string; subject: string; date: string; pushed: boolean }[];
   baseBranch: string;
   branch: string;
@@ -25,7 +27,7 @@ export type NextStep = {
   step: number;
   headline: string;
   detail: string;
-  action: "ship" | "push" | "open" | "pull" | "view" | "merge" | "fresh" | "finish" | null;
+  action: "ship" | "push" | "open" | "pull" | "move" | "view" | "merge" | "fresh" | "finish" | null;
   label: string;
 };
 
@@ -41,6 +43,11 @@ export function nextStep(status: Status, pull?: OpenPull): NextStep {
   const next = (step: number, headline: string, detail: string, action: NextStep["action"], label = "") =>
     ({ step, headline, detail, action, label });
 
+  if (status.elsewhere) {
+    return next(1, `Your work is on ${status.elsewhere}`,
+      "Phrenum publishes from a branch of the task's own. Move your commits and changes there; nothing is lost.",
+      "move", "Move to a task branch");
+  }
   if (merging) {
     return next(0, "A merge needs finishing", `Resolve the conflicts with ${baseBranch}, then finish the merge.`, "finish", "Finish merge");
   }

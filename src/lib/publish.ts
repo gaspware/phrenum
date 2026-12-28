@@ -4,7 +4,7 @@ import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { Db } from "@/db";
 import { agentCommits, projects, workspaces } from "@/db/schema";
 import { deleteUserTokens, getUserToken, ReauthRequiredError } from "@/lib/auth/tokens";
-import { asAuthor, changedFiles, ChangesError, DIFF_SCRIPT, GIT, isMerging, onWorkingBranch, run, type Author, type ChangesSandbox } from "@/lib/changes";
+import { asAuthor, changedFiles, ChangesError, DIFF_SCRIPT, GIT, isMerging, onWorkingBranch, ownBranch, run, type Author, type ChangesSandbox } from "@/lib/changes";
 import { GitHubAuthError, type GitHubClient } from "@/lib/github";
 import { GitHubRequestError, type BranchClient, type IssueClient, type PublishClient, type Repository } from "@/lib/github-app";
 import { listRepositories } from "@/lib/projects/create";
@@ -12,6 +12,7 @@ import { cloneUrl, isOtherForge } from "@/lib/forges/config";
 import { withForge } from "@/lib/forges";
 import { proofSection } from "@/lib/runs/proof";
 import { FETCH_SCRIPT, PUSH_SCRIPT, runGit } from "@/sandbox/clone";
+import { withWriteLock } from "@/sandbox/lock";
 import { msg } from "@/lib/i18n";
 
 export type PublishDeps = {
@@ -94,6 +95,57 @@ const succeeds = async (deps: PublishDeps, project: Project, ...args: string[]) 
 const isAncestor = (deps: PublishDeps, project: Project, commit: string, of: string) =>
   succeeds(deps, project, "merge-base", "--is-ancestor", commit, of);
 
+async function checkedOut(deps: PublishDeps, project: Project) {
+  await deps.sandbox.ensure(project.workspace ?? project.id);
+  return output(deps, project, "branch", "--show-current");
+}
+
+/**
+ * Brings the checkout back to a branch that can be published, with the commits and changes it has.
+ * The branch it was on is left as it is.
+ */
+export function moveWork(deps: PublishDeps, project: Project, author: Author) {
+  const { app } = withForge(deps, project.forge, project.userId);
+  return onGitHub(deps, project, async (repository, userToken) => {
+    const id = project.workspace ?? project.id;
+    await deps.sandbox.ensure(id);
+    const isDefault = project.workingBranch === repository.defaultBranch;
+    const taken = isDefault ? await (app as PublishClient & BranchClient).listBranches(userToken, project.repository) : [];
+    return withWriteLock(id, async () => {
+      if (await isMerging(deps.sandbox, id)) throw new ChangesError(msg("Finish or abort the merge first."));
+      let branch = project.workingBranch;
+      for (let n = 1; branch === repository.defaultBranch || taken.includes(branch); n++) {
+        branch = n === 1 ? ownBranch(id) : `${ownBranch(id)}-${n}`;
+      }
+      const exists = await succeeds(deps, project, "rev-parse", "--quiet", "--verify", `refs/heads/${branch}`);
+      const git = async (...args: string[]) =>
+        (await deps.sandbox.exec(id, [...asAuthor(author), ...GIT, ...args])).exitCode === 0;
+      // Nothing of its own to keep: the branch can simply move here.
+      if (!exists || (await isAncestor(deps, project, branch, "HEAD"))) {
+        await run(deps.sandbox, id, [...GIT, "switch", "--quiet", "--no-track", "-C", branch]);
+      } else {
+        const from = await output(deps, project, "rev-parse", "HEAD");
+        const back = await output(deps, project, "branch", "--show-current");
+        if (!(await git("switch", "--quiet", branch))) {
+          throw new ChangesError(msg(`Your uncommitted changes do not fit on ${branch}. Commit them first.`));
+        }
+        if (!(await git("merge", "--quiet", "--no-edit", "--autostash", from))) {
+          await git("merge", "--abort");
+          await git("switch", "--quiet", back || from);
+          throw new ChangesError(msg(`The work conflicts with ${branch}. Ask an agent to merge it.`));
+        }
+      }
+      if (branch !== project.workingBranch) await rename(deps, project, id, branch);
+      return { branch };
+    });
+  });
+}
+
+async function rename(deps: PublishDeps, project: Project, id: string, branch: string) {
+  if (id === project.id) await deps.db.update(projects).set({ workingBranch: branch }).where(eq(projects.id, project.id));
+  else await deps.db.update(workspaces).set({ branch }).where(eq(workspaces.id, id));
+}
+
 /** Where the work is: in files, in commits, on GitHub. `fetch` false skips asking for a newer base branch. */
 export function branchStatus(deps: PublishDeps, project: Project, fetch = true, target?: string) {
   if (target) project = { ...project, baseBranch: target };
@@ -105,6 +157,14 @@ export function branchStatus(deps: PublishDeps, project: Project, fetch = true, 
     ]);
     // An open pull request says where the work is going.
     if (!target && pullRequest?.state === "open" && pullRequest.base) project = { ...project, baseBranch: pullRequest.base };
+    // The checkout was switched by hand or by an agent, or its branch became the default one.
+    const current = await checkedOut(deps, project);
+    if (current !== project.workingBranch || project.workingBranch === repository.defaultBranch) {
+      return {
+        head: "", ahead: 0, behind: 0, unpushed: 0, diverged: false, stale: false, files: [], merging: false, commits: [],
+        elsewhere: current || "HEAD", baseBranch: project.baseBranch, branch: project.workingBranch, pushed: false, pullRequest: null,
+      };
+    }
     const local = await onWorkingBranch(deps.sandbox, project, async () => {
       const id = project.workspace ?? project.id;
       if (fetch || !(await succeeds(deps, project, "rev-parse", "--quiet", "--verify", baseRef(project)))) {
@@ -239,11 +299,7 @@ export function separateBranch(deps: PublishDeps, project: Project) {
       if (moved.exitCode !== 0) {
         throw new ChangesError(msg(`These changes build on commits that are not in ${project.baseBranch}, so they cannot be separated.`));
       }
-      if (id === project.id) {
-        await deps.db.update(projects).set({ workingBranch: branch }).where(eq(projects.id, project.id));
-      } else {
-        await deps.db.update(workspaces).set({ branch }).where(eq(workspaces.id, id));
-      }
+      await rename(deps, project, id, branch);
       return { branch };
     });
   });

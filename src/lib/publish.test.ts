@@ -12,7 +12,7 @@ import * as schema from "@/db/schema";
 
 import { ChangesError, commitChanges, type ChangesSandbox } from "./changes";
 import type { BranchClient, PublishClient, PullRequest } from "./github-app";
-import { branchStatus, openPullRequest, pullBranch, pushBranch, separateBranch, startFresh, updateBranch, type PublishDeps } from "./publish";
+import { branchStatus, moveWork, openPullRequest, pullBranch, pushBranch, separateBranch, startFresh, updateBranch, type PublishDeps } from "./publish";
 import type { GitCommand } from "@/sandbox/clone";
 
 vi.mock("@/lib/auth/tokens", () => ({ getUserToken: async () => "user-token" }));
@@ -199,6 +199,15 @@ describe("publish", () => {
     expect(git(work, "rev-parse", "HEAD")).toBe(git(remote, "rev-parse", "main"));
     expect(readFileSync(path.join(work, "a.txt"), "utf8")).toBe("edited\n");
     expect(existsSync(path.join(work, "b.txt"))).toBe(false);
+  });
+
+  it("moves commits made on main to the task's branch, keeping them", async () => {
+    git(work, "switch", "--quiet", "main");
+    commit(work, "b.txt", "two\n");
+    writeFileSync(path.join(work, "a.txt"), "edited\n");
+    expect(await branchStatus(deps, project)).toMatchObject({ elsewhere: "main" });
+    expect(await moveWork(deps, project, author)).toEqual({ branch: "plenum/x" });
+    expect(await branchStatus(deps, project)).toMatchObject({ ahead: 1, files: [{ path: "a.txt" }] });
   });
 
   it("keeps conflict markers when they are to be resolved", async () => {

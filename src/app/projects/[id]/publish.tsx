@@ -191,6 +191,12 @@ function RepositoryPublish({ projectId, scope, active, ready, vibe, repo }: Prop
     setNotice({ text: tr("Your changes are now on {branch}. Open its pull request below.", { branch: moved.branch }) });
   });
 
+  const move = () => act(tr("Moving your changes…"), async () => {
+    if (!(await github({ action: "move" }))) return;
+    window.dispatchEvent(new Event(FILES_CHANGED));
+    await load();
+  });
+
   const getTheirs = () => act(tr("Updating…"), async () => {
     const result = await github<{ conflicts: boolean }>({ action: "pull" });
     if (!result) return;
@@ -295,6 +301,7 @@ function RepositoryPublish({ projectId, scope, active, ready, vibe, repo }: Prop
     if (next?.action === "merge") return void merge();
     if (next?.action === "finish") return void finish();
     if (next?.action === "fresh") return void fresh();
+    if (next?.action === "move") return void move();
     if (next?.action === "pull") return void getTheirs();
     if (next?.action === "ship" || next?.action === "push" || next?.action === "open") void ship();
   };
