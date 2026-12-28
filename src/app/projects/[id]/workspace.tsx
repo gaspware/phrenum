@@ -66,7 +66,7 @@ import { TerminalPanel, type TerminalHandle } from "./terminal";
 const MOBILE = [msg("files"), msg("editor"), msg("preview"), msg("terminal"), msg("chat")] as const;
 /** Vibe mode's panels and tabs. */
 const VIBE_MOBILE = [msg("chat"), msg("preview"), msg("ship")] as const;
-const VIBE_VIEWS = [msg("preview"), msg("design"), msg("ship"), msg("plan")] as const;
+const VIBE_VIEWS = [msg("preview"), msg("design"), msg("ship"), msg("plan"), "team"] as const;
 const MAX_RECENT = 10;
 
 type Props = {
@@ -167,7 +167,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   // Mounted the first time it is opened, and kept.
   const [shipped, setShipped] = useState(false);
   if (shown === "ship" && !shipped) setShipped(true);
-  const phoneTab = mobile === "chat" ? "chat" : shown === "ship" ? "ship" : "preview";
+  const phoneTab = mobile === "chat" ? "chat" : shown === "ship" ? "ship" : shown === "team" ? undefined : "preview";
   const viewName = (name: ViewId) => name === "github" ? tr("Pull requests and issues") : tr(VIEWS.find((v) => v.id === name)!.label);
 
   const recentKey = `plenum:recent:${projectId}`;
@@ -359,7 +359,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
           </span>
         )}
         <span className="ml-auto" />
-        {(offered as readonly ViewId[]).includes("team") && !vibe && (
+        {(offered as readonly ViewId[]).includes("team") && (
           <Button
             type="button" size="sm" variant="ghost" className="relative max-sm:w-8 max-sm:px-0" aria-pressed={shown === "team"} title={tr("Threads and helpers")}
             onClick={() => { setView("team"); setMobile("editor"); setDrawer(false); }}
