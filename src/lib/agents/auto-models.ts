@@ -1,4 +1,4 @@
-/** Which model takes a simple task when the project lets Plenum choose. */
+/** Which model takes a simple task when the project lets Phrenum choose. */
 import { eq } from "drizzle-orm";
 
 import type { Db } from "@/db";

@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   if (!mayTry(`report:${key.id}`, PER_KEY)) return answer(429, "Too many reports.");
   try {
     const stored = await record(db, key, body);
-    if (!stored) return answer(429, "This project holds too many reports. Dismiss some in Plenum.");
+    if (!stored) return answer(429, "This project holds too many reports. Dismiss some in Phrenum.");
     // Not waited for: the sender learns nothing about the project's runs.
     if (stored.created) {
       const { report } = stored;

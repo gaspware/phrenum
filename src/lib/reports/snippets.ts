@@ -137,7 +137,7 @@ export const WIDGET = String.raw`(() => {
 
 /** For PHP apps: require the file, then call plenum_init once. */
 export const PHP = String.raw`<?php
-/** Sends errors to Plenum. Usage: require 'plenum.php'; plenum_init('https://your-plenum/api/report', 'plr_...'); */
+/** Sends errors to Phrenum. Usage: require 'plenum.php'; plenum_init('https://your-plenum/api/report', 'plr_...'); */
 
 function plenum_report($message, $stack = '', $kind = 'error')
 {
@@ -155,7 +155,7 @@ function plenum_report($message, $stack = '', $kind = 'error')
         'stack' => (string) $stack,
         'url' => $host . $path,
     ), JSON_PARTIAL_OUTPUT_ON_ERROR);
-    // A short wait, so that Plenum being away does not hang the app.
+    // A short wait, so that Phrenum being away does not hang the app.
     @file_get_contents($config['url'], false, stream_context_create(array('http' => array(
         'method' => 'POST',
         'header' => "Content-Type: application/json\r\n",

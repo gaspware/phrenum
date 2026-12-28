@@ -150,7 +150,7 @@ export function ScheduleForm({ initial, baseBranch, busy, error, onSave, onCance
           <span className="space-y-1">
             <span className="block font-medium"><T k="Push a branch and open a pull request without asking me" /></span>
             <span className="text-muted-foreground block text-xs">
-              <T k="Plenum commits as you, pushes a new <0>plenum/…</0> branch and opens a pull request into {baseBranch}, showing the name and instructions above. It never pushes to the default branch and never merges. Runs are skipped while its last pull request is open. Unticked, the changes wait in the task for you to review." v={{ baseBranch: baseBranch }} c={[<code key="0" />]} />
+              <T k="Phrenum commits as you, pushes a new <0>plenum/…</0> branch and opens a pull request into {baseBranch}, showing the name and instructions above. It never pushes to the default branch and never merges. Runs are skipped while its last pull request is open. Unticked, the changes wait in the task for you to review." v={{ baseBranch: baseBranch }} c={[<code key="0" />]} />
             </span>
           </span>
         </label>

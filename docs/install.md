@@ -1,4 +1,4 @@
-# Install Plenum
+# Install Phrenum
 
 For a Linux server you trust, used by people you trust: see [Sandboxes](../README.md#sandboxes).
 On Coolify, follow [Deploy on Coolify](../README.md#deploy-on-coolify) instead of steps 3 to 5.
@@ -18,28 +18,28 @@ installs the [host firewall](../README.md#host-firewall-required) and starts the
 
 - **Settings:** edit `/opt/plenum/.env`. A setting not listed in `docker-compose.yml` needs a line in `compose.override.yml`.
 - **Upgrade:** run the same command. It keeps your settings, backs up the database to `/opt/plenum/backups`, then installs the latest release.
-- **Without questions:** `... | sudo PLENUM_DOMAIN=plenum.example.com PLENUM_GITHUB_LOGIN=you sh`. `PLENUM_VERSION` picks a release, `PLENUM_DIR` another directory.
+- **Without questions:** `... | sudo PLENUM_DOMAIN=phrenum.example.com PLENUM_GITHUB_LOGIN=you sh`. `PLENUM_VERSION` picks a release, `PLENUM_DIR` another directory.
 - The published images do not include Claude Code, Android, games or hardware tools. For those, install by hand and build.
 
 The rest of this page installs by hand.
 
 ## Windows 11, this computer only
 
-In PowerShell run as administrator, signed in as the account that will use Plenum:
+In PowerShell run as administrator, signed in as the account that will use Phrenum:
 
 ```powershell
 irm https://raw.githubusercontent.com/gaspware/plenum/main/install.ps1 | iex
 ```
 
-It installs WSL (restart, then run the line again), an Ubuntu distribution named `Plenum` with Docker Engine,
-and Plenum at `http://app.plenum.localhost:3000`, reachable from this computer only. Sign up there with an email
+It installs WSL (restart, then run the line again), an Ubuntu distribution named `Phrenum` with Docker Engine,
+and Phrenum at `http://app.phrenum.localhost:3000`, reachable from this computer only. Sign up there with an email
 account and the setup code. Virtualization must be on; 16 GB of RAM is advised, as WSL gets half of it by default.
 
-- A scheduled task, `Plenum`, keeps WSL running while you are signed in.
+- A scheduled task, `Phrenum`, keeps WSL running while you are signed in.
 - Containers use the DNS servers 1.1.1.1 and 8.8.8.8 (`/etc/docker/daemon.json` in the distribution).
 - GitHub cannot reach this computer, so webhooks, and with them autopilot and mentions, do not work.
-- **Upgrade:** run the same line again. **Settings:** `/opt/plenum/.env`, opened with `wsl -d Plenum -u root`.
-- **Remove, with all data:** `wsl --unregister Plenum; Unregister-ScheduledTask Plenum`.
+- **Upgrade:** run the same line again. **Settings:** `/opt/plenum/.env`, opened with `wsl -d Phrenum -u root`.
+- **Remove, with all data:** `wsl --unregister Phrenum; Unregister-ScheduledTask Phrenum`.
 
 ## You need
 
@@ -59,7 +59,7 @@ account and the setup code. Virtualization must be on; 16 GB of RAM is advised, 
 3. Write the settings and an HTTPS proxy. Change the first two lines:
 
    ```sh
-   DOMAIN=plenum.example.com
+   DOMAIN=phrenum.example.com
    LOGIN=your-github-login
    PASSWORD=$(openssl rand -hex 24)
    umask 077
@@ -110,14 +110,14 @@ People can sign in with GitLab or Gitea, or connect an account under **Settings 
 1. Register an OAuth application.
    - GitLab: **Preferences > Applications** (or for the whole instance, **Admin > Applications**). Redirect URI `APP_URL/api/forges/gitlab/callback`, confidential, scopes `api` and `write_repository`.
    - Gitea: **Settings > Applications > Manage OAuth2 Applications**. Redirect URI `APP_URL/api/forges/gitea/callback`.
-2. Set `GITLAB_CLIENT_ID` and `GITLAB_CLIENT_SECRET`, plus `GITLAB_URL` if it is not gitlab.com. For Gitea set `GITEA_URL`, `GITEA_CLIENT_ID` and `GITEA_CLIENT_SECRET`. The address must be reachable from the Plenum server.
-3. For CI repair and mentions, set `GITLAB_WEBHOOK_SECRET` or `GITEA_WEBHOOK_SECRET` to a long random value. Plenum adds the webhook when a project is created, which needs the Maintainer role on GitLab or admin rights on a Gitea repository. Mention `@plenum` in a comment; the answer is posted as the account that commented.
+2. Set `GITLAB_CLIENT_ID` and `GITLAB_CLIENT_SECRET`, plus `GITLAB_URL` if it is not gitlab.com. For Gitea set `GITEA_URL`, `GITEA_CLIENT_ID` and `GITEA_CLIENT_SECRET`. The address must be reachable from the Phrenum server.
+3. For CI repair and mentions, set `GITLAB_WEBHOOK_SECRET` or `GITEA_WEBHOOK_SECRET` to a long random value. Phrenum adds the webhook when a project is created, which needs the Maintainer role on GitLab or admin rights on a Gitea repository. Mention `@phrenum` (or the older `@plenum`) in a comment; the answer is posted as the account that commented.
 
-For a certificate from your own authority, mount its PEM file into the app container and set `NODE_EXTRA_CA_CERTS` to the path. A Gitea or GitLab on a private address must also allow webhooks to reach Plenum.
+For a certificate from your own authority, mount its PEM file into the app container and set `NODE_EXTRA_CA_CERTS` to the path. A Gitea or GitLab on a private address must also allow webhooks to reach Phrenum.
 
 Differences from GitHub:
 
-- There are no per-repository tokens. Plenum holds a token for the whole account, encrypted, and never gives it to a sandbox.
+- There are no per-repository tokens. Phrenum holds a token for the whole account, encrypted, and never gives it to a sandbox.
 - Gitea needs 1.26 or later to re-run CI.
 - GitLab's API cannot request changes, so that review is posted as a comment.
 
@@ -136,16 +136,16 @@ step 5 run `docker compose up -d --no-build --wait`. They do not include Claude 
 - **Settings > Sign-in and security** adds passkeys and two-factor codes. Passkeys are tied to the domain in `APP_URL`.
 - The owner of an email account has no reset link, so add a passkey or a connected account as a second way in.
 
-## Docker in a project, and developing Plenum in Plenum
+## Docker in a project, and developing Phrenum in Phrenum
 
 A project that runs on your own computer (**Settings > Your computers**) can have a Docker daemon of its own, for `docker`,
-`docker build` and `docker compose`. It is never offered on the Plenum server.
+`docker build` and `docker compose`. It is never offered on the Phrenum server.
 
 1. Start the runner with `-e PLENUM_ALLOW_DOCKER=1`. `PLENUM_DOCKER_MEMORY_MB` (default 4096) limits each daemon.
 2. In the project's settings, set **Runs on** to that computer, then tick **Docker** under **Image and services**.
 
 **Risk:** the daemon is a privileged container. Anything the project runs, including an agent following instructions
-planted in an issue or a web page, can take control of that computer, and so can the Plenum server. With Docker Desktop
+planted in an issue or a web page, can take control of that computer, and so can the Phrenum server. With Docker Desktop
 that is first its virtual machine, which can read the folders you share with it. Use a computer or virtual machine you
 can afford to lose, and only code you trust. Members of a shared project cannot run tasks while Docker is on.
 
@@ -183,7 +183,7 @@ Copy the file off the server; it is not uploaded anywhere. Project services paus
 
 To restore on a new server, copy the file and `plenum.sh` there and run
 `sudo sh plenum.sh restore plenum-full-<time>.plenum`. It installs the same release, then restores.
-Set `PLENUM_DOMAIN` if the domain changes. On Coolify, deploy Plenum first with the old
+Set `PLENUM_DOMAIN` if the domain changes. On Coolify, deploy Phrenum first with the old
 `APP_ENCRYPTION_KEY`, then run the restore with `--force`.
 
 On a one-command install, the Server page also upgrades (with a full backup first) and rolls back, as do

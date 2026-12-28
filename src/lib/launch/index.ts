@@ -10,7 +10,7 @@ const MAX_HOPS = 3;
 async function get(address: URL, send: typeof fetch) {
   let url = address;
   for (let hop = 0; ; hop++) {
-    const response = await send(url, { signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Plenum" } });
+    const response = await send(url, { signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Phrenum" } });
     const next = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
     const target = next ? URL.parse(next, url) : null;
     if (!target || hop === MAX_HOPS || !["http:", "https:"].includes(target.protocol)) return { response, url };

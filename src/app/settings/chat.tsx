@@ -13,7 +13,7 @@ const RESULTS: Record<string, string> = {
 };
 
 const SETUP: Record<Kind, string> = {
-  telegram: msg("Create a bot with @BotFather, send it a message, and enter your chat ID. Plenum sets up replies itself."),
+  telegram: msg("Create a bot with @BotFather, send it a message, and enter your chat ID. Phrenum sets up replies itself."),
   slack: msg("Create a Slack app with the chat:write, channels:history and groups:history bot scopes, install it and invite it to the channel. To answer from Slack, set the address below as the Event Subscriptions request URL and subscribe to message.channels and message.groups."),
   discord: msg("Create a Discord application with a bot that may post in the channel. To answer from Discord, set the address below as the Interactions Endpoint URL."),
 };

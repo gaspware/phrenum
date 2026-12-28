@@ -31,7 +31,7 @@ async function handle(request: Request, { params }: Context, action: (own: Own, 
     if (error instanceof IosError) return new Response(error.message, { status: 409 });
     if (error instanceof GitHubRequestError) {
       console.error("iPhone build:", error.message);
-      return new Response(msg("GitHub refused this. Check the Plenum GitHub App's permissions."), { status: 409 });
+      return new Response(msg("GitHub refused this. Check the Phrenum GitHub App's permissions."), { status: 409 });
     }
     throw error;
   }

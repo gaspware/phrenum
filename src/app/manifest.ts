@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
 
-/** Makes Plenum installable, which iPhone and iPad require before a site may send alerts. */
+/** Makes Phrenum installable, which iPhone and iPad require before a site may send alerts. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Plenum", short_name: "Plenum", start_url: "/", display: "standalone",
+    name: "Phrenum", short_name: "Phrenum", start_url: "/", display: "standalone",
     background_color: "#ffffff", theme_color: "#4f46e5",
     // Android's share sheet. The service worker takes the POST; see app/sw.js.
     share_target: {

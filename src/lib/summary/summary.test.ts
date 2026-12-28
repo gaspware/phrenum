@@ -15,7 +15,7 @@ let userId: string, projectId: string, conversationId: string, planId: string;
 
 beforeAll(async () => {
   vi.stubEnv("APP_ENCRYPTION_KEY", "k".repeat(32));
-  vi.stubEnv("APP_URL", "https://plenum.example.com");
+  vi.stubEnv("APP_URL", "https://phrenum.example.com");
   vi.stubEnv("ALLOWED_GITHUB_USERS", "ada");
   await migrate(db, { migrationsFolder: "drizzle" });
   userId = (await db.insert(schema.users).values({ githubId: 1, login: "ada", role: "owner" }).returning())[0].id;
@@ -51,7 +51,7 @@ describe("morning summary", () => {
     await sendDue(db, now, send);
     expect(send.push).toHaveBeenCalledOnce();
     expect(send.push).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-      body: expect.stringContaining("Cost: $0.50"), url: "https://plenum.example.com/summary",
+      body: expect.stringContaining("Cost: $0.50"), url: "https://phrenum.example.com/summary",
     }));
     const [row] = await db.select().from(schema.alertSettings).where(eq(schema.alertSettings.userId, userId));
     expect(row.summaryNextAt).toEqual(nextSummary("07:00", "Europe/Oslo", now));

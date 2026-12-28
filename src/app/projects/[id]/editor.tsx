@@ -411,7 +411,7 @@ export function Editor({ projectId, scope, path, active, focused, onDirty, onAsk
       `${question.trim().slice(0, 4000) || tr("Explain this code.")}\n\n` +
       tr("Selected from {path}, lines {from}-{to}:\n{fence}\n{text}\n{fence5}", { path: path, from: from, to: to, fence: fence, text: text, fence5: fence });
     if (!onAsk) window.dispatchEvent(new CustomEvent(ASK_AI, { detail: message }));
-    else if (!(await onAsk(message))) return setError(tr("Open this task in the main Plenum window, then ask again."));
+    else if (!(await onAsk(message))) return setError(tr("Open this task in the main Phrenum window, then ask again."));
     setError("");
     setQuestion("");
   }

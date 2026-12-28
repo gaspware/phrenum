@@ -1,9 +1,9 @@
 #!/bin/sh
-# Full backup, restore, upgrade and roll back of a Plenum server. Run as root on the server itself.
+# Full backup, restore, upgrade and roll back of a Phrenum server. Run as root on the server itself.
 #
 #   plenum passphrase        set the passphrase that locks backups
 #   plenum backup            database, project files, service data and settings, in one file
-#   plenum restore FILE      put a backup on this server, installing Plenum first when it is not there
+#   plenum restore FILE      put a backup on this server, installing Phrenum first when it is not there
 #   plenum upgrade           back up, then install the newest release (one-command installs only)
 #   plenum rollback          go back to the release and database from before the last upgrade
 #   plenum updater           let the Server page in the app ask for backup, upgrade and roll back
@@ -32,7 +32,7 @@ find_plenum() {
   PG=$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=postgres | head -n 1)
   IMAGE=$(docker inspect -f '{{.Image}}' "$WEB")
   DATA=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/backups"}}{{.Name}}{{end}}{{end}}' "$WEB")
-  [ -n "$PG" ] && [ -n "$DATA" ] || die "Plenum's database or backups volume was not found."
+  [ -n "$PG" ] && [ -n "$DATA" ] || die "Phrenum's database or backups volume was not found."
 }
 
 # Runs a command on the app's own volume as the app's user. Root never follows paths the app controls.
@@ -88,7 +88,7 @@ resume() {
 }
 
 backup() {
-  find_plenum || die "No Plenum installation found."
+  find_plenum || die "No Phrenum installation found."
   passphrase_file
   stage=$WORK/backup
   mkdir -p "$stage/volumes" "$BACKUPS"
@@ -102,7 +102,7 @@ backup() {
     cp "$DIR/.env" "$stage/env"
     [ ! -f "$DIR/compose.override.yml" ] || cp "$DIR/compose.override.yml" "$stage/override"
   else
-    settings > "$stage/settings" || die "Could not read the settings. Is Plenum running?"
+    settings > "$stage/settings" || die "Could not read the settings. Is Phrenum running?"
   fi
   docker exec "$WEB" node -e 'console.log(require("./package.json").version)' > "$stage/version" 2>/dev/null ||
     { script_install && installed_version > "$stage/version"; } || die "Could not read the version."
@@ -142,11 +142,11 @@ value() { sed -n "s/^$1=//p" "$2" | tail -n 1; }
 
 fetch() { curl -fsSL -o "$2" "https://raw.githubusercontent.com/$REPO/v$1/$3" || die "Could not download $3 of release v$1."; }
 
-# Installs Plenum for a restore, with the settings from the backup already in place.
+# Installs Phrenum for a restore, with the settings from the backup already in place.
 install_for_restore() {
   version=${PLENUM_VERSION:-$(cat "$stage/version")}
   mkdir -p "$DIR"
-  [ ! -f "$DIR/.env" ] || die "$DIR/.env exists but Plenum is not running. Start it, then restore again."
+  [ ! -f "$DIR/.env" ] || die "$DIR/.env exists but Phrenum is not running. Start it, then restore again."
   if [ -f "$stage/env" ]; then
     grep -v '^PLENUM_VERSION=' "$stage/env" > "$DIR/.env"
     [ ! -f "$stage/override" ] || cp "$stage/override" "$DIR/compose.override.yml"
@@ -165,7 +165,7 @@ EOF
     put DOMAIN "$PLENUM_DOMAIN"
     put APP_URL "https://$PLENUM_DOMAIN"
   fi
-  say "Installing Plenum $version"
+  say "Installing Phrenum $version"
   fetch "$version" "$WORK/install.sh" install.sh
   PLENUM_DIR=$DIR PLENUM_VERSION=$version sh "$WORK/install.sh"
 }
@@ -189,10 +189,10 @@ restore() {
   done
 
   if find_plenum; then
-    [ "${2:-}" = --force ] || die "Plenum is already here. To replace its database and files: plenum restore FILE --force"
+    [ "${2:-}" = --force ] || die "Phrenum is already here. To replace its database and files: plenum restore FILE --force"
   else
     install_for_restore
-    find_plenum || die "Plenum did not install."
+    find_plenum || die "Phrenum did not install."
   fi
   here=$(docker exec "$WEB" node -e 'console.log(process.env.APP_ENCRYPTION_KEY||"")')
   if [ -n "${key:-}" ] && [ "$(printf '%s' "$key" | tr -d "\"'")" != "$here" ]; then
@@ -201,7 +201,7 @@ restore() {
     die "This server has another APP_ENCRYPTION_KEY, so saved secrets would not open. Set the values in $BACKUPS/restored-settings.env (Coolify: Environment Variables), redeploy, restore again, then delete that file."
   fi
 
-  say "Stopping Plenum"
+  say "Stopping Phrenum"
   docker stop "$WEB" >/dev/null
   say "Restoring the database"
   docker start "$PG" >/dev/null
@@ -211,7 +211,7 @@ restore() {
   docker exec -i "$PG" pg_restore -U plenum -d plenum --no-owner --exit-on-error < "$stage/db.dump"
   as_web 'tar -C /b -xf -' < "$stage/app.tar"
 
-  # Sandboxes are stopped and removed, so none holds a volume. Plenum makes them again when used.
+  # Sandboxes are stopped and removed, so none holds a volume. Phrenum makes them again when used.
   containers=$(docker ps -aq --filter name=^plenum-sandbox- --filter name=^plenum-svc-)
   [ -z "$containers" ] || docker rm -f $containers >/dev/null
   for archive in "$stage"/volumes/*.tar.gz; do
@@ -241,7 +241,7 @@ rollback() {
   old=$(cat "$DIR/previous/version")
   dump=$(cat "$DIR/previous/dump")
   [ -f "$dump" ] || die "The database backup from before the upgrade is gone: $dump"
-  say "Going back to Plenum $old. What was done since the upgrade is lost from the database."
+  say "Going back to Phrenum $old. What was done since the upgrade is lost from the database."
   compose stop web
   cp "$DIR/previous/docker-compose.yml" "$DIR/previous/docker-compose.images.yml" "$DIR/"
   cp "$DIR/previous/firewall.sh" "$DIR/sandbox/firewall.sh"
@@ -254,7 +254,7 @@ rollback() {
   systemctl restart plenum-firewall || true
   compose up -d --no-build --wait
   rm -rf "$DIR/previous"
-  say "Plenum $old is running."
+  say "Phrenum $old is running."
 }
 
 upgrade() {
@@ -263,7 +263,7 @@ upgrade() {
   url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") || die "Could not reach GitHub."
   version=${url##*/v}
   printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die "Not a release version: $version"
-  [ "$version" != "$old" ] || { say "Plenum $old is the newest release."; return 0; }
+  [ "$version" != "$old" ] || { say "Phrenum $old is the newest release."; return 0; }
   fetch "$version" "$WORK/install.sh" install.sh
   backup
   rm -rf "$DIR/previous"
@@ -283,17 +283,17 @@ upgrade() {
     say "The upgrade failed, rolling back"
     rollback
   fi
-  die "Plenum $version did not start, so $old is kept."
+  die "Phrenum $version did not start, so $old is kept."
 }
 
 updater() {
-  find_plenum || die "No Plenum installation found."
+  find_plenum || die "No Phrenum installation found."
   command -v systemctl >/dev/null || die "systemd is needed."
   [ "$(readlink -f "$0")" = /usr/local/sbin/plenum ] || install -m 755 "$0" /usr/local/sbin/plenum
   mount=$(docker volume inspect -f '{{.Mountpoint}}' "$DATA")
   cat > /etc/systemd/system/plenum-updater.service <<EOF
 [Unit]
-Description=Plenum updater
+Description=Phrenum updater
 After=docker.service
 
 [Service]
@@ -303,7 +303,7 @@ ExecStart=/usr/local/sbin/plenum request
 EOF
   cat > /etc/systemd/system/plenum-updater.path <<EOF
 [Unit]
-Description=Plenum updater requests
+Description=Phrenum updater requests
 
 [Path]
 PathExists=$mount/updater.request
@@ -329,7 +329,7 @@ report() {
 
 # Started by systemd when the app leaves a request. Only these three words do anything.
 request() {
-  find_plenum || die "No Plenum installation found."
+  find_plenum || die "No Phrenum installation found."
   action=$(as_web 'if [ -f /b/updater.request ]; then head -c 16 /b/updater.request; fi; rm -rf /b/updater.request')
   case $action in backup|upgrade|rollback) ;; *) return 0 ;; esac
   report "$action" running ""

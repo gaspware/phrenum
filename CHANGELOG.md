@@ -2,13 +2,15 @@
 
 ## Unreleased
 
+- **Plenum is now Phrenum.** Only the name changes: `PLENUM_*` settings, `/opt/plenum`, `plenum.sh`, volumes, images and addresses stay, so upgrading works as before. On GitLab and Gitea, `@phrenum` and `@plenum` both work.
+
+- **Windows 11**: one PowerShell line installs Phrenum for use on that computer (`install.ps1`).
 - **A bigger editor**: highlighting for PHP, SQL, Java, Kotlin, Swift, C#, Rust and more; Tab indents, line wrap, text size and autosave; AI suggestions as you type (off by default) and “Change with AI” on a selection; outline and go to symbol; PHP code intelligence; undo single changes in the diff; picture preview, upload and download; maximise. PHP code intelligence needs a rebuilt sandbox image.
-- **Windows 11**: one PowerShell line installs Plenum for use on that computer (`install.ps1`).
 - **A tidier project**: the tabs come in four groups (Code, App, Agents and your code host), and the header’s buttons are in one menu. Committing, pull requests and releases are under Ship only. An empty chat can start a new app from an idea.
 - **Launch kit** (Ship, Launch): checks the live page for search and sharing previews, icons, robots, sitemap and a privacy page, and hands what is missing to an agent.
 - **Visitors**: cookie-free daily counts from your apps (add `data-visits` to the report script), with suggestions.
 - **Ideas**: a public board where your apps’ users suggest and vote, moderated by you; an idea can become a task.
-- **Automations** (project settings): when the app reports an error or bug, CI fails, the live app goes down or a new issue arrives, Plenum plans a fix or queues your task, up to a daily limit.
+- **Automations** (project settings): when the app reports an error or bug, CI fails, the live app goes down or a new issue arrives, Phrenum plans a fix or queues your task, up to a daily limit.
 - **Issue trackers** (project settings): open issues from Linear, Jira Cloud and Trello on the task board; queue the ones you want, with an optional comment back when done.
 - **Goals** (project tab): set a goal, a budget and a deadline; agents work through it in steps, report after each, and stop to ask when stuck.
 - **Team** (project tab): see which agents are working, on what and at what cost, and redirect or stop any of them.

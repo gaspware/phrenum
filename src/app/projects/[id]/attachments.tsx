@@ -210,7 +210,7 @@ export function AttachmentTray({ projectId, images, vision, problem, busy, onRem
         </p>
       ) : (
         <p className="text-muted-foreground">
-          <T k="About {a0} tokens per model step, during this run only.{a1}" v={{ a0: tokens.toLocaleString("en"), a1: vision?.sees === null && tr(" Plenum can’t tell whether {model} sees images; if not, the run may fail.", { model: vision.model }) }} />
+          <T k="About {a0} tokens per model step, during this run only.{a1}" v={{ a0: tokens.toLocaleString("en"), a1: vision?.sees === null && tr(" Phrenum can’t tell whether {model} sees images; if not, the run may fail.", { model: vision.model }) }} />
         </p>
       ))}
     </div>

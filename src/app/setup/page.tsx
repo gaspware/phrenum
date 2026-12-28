@@ -21,10 +21,10 @@ import { configuredForges } from "@/lib/forges/config";
 import { runChecks } from "@/lib/server/health";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = async () => ({ title: (await getT())(msg("Set up Plenum")) });
+export const generateMetadata = async () => ({ title: (await getT())(msg("Set up Phrenum")) });
 
 const errors: Record<string, string> = {
-  code: msg("That setup code is not right. It is printed in the server log when Plenum starts."),
+  code: msg("That setup code is not right. It is printed in the server log when Phrenum starts."),
   invalid: browserT("Enter an email address and a password of at least {MIN_PASSWORD} characters.", { MIN_PASSWORD: MIN_PASSWORD }),
   slow: msg("Too many tries. Wait a few minutes."),
 };
@@ -44,7 +44,7 @@ async function CreateOwner({ error }: { error?: string }) {
   const listed = (githubSignIn() && allowedLogins().size > 0) ||
     configuredForges().some((forge) => allowedForgeLogins(forge).size > 0);
   return (
-    <Centered title={tr("Set up Plenum")} intro={tr("Create the owner account. It controls this server.")}>
+    <Centered title={tr("Set up Phrenum")} intro={tr("Create the owner account. It controls this server.")}>
       {error && <Alert>{tr(error)}</Alert>}
       {listed && <div className="flex flex-col gap-2"><ProviderButtons /></div>}
       <form method="post" action="/api/auth/setup" className="space-y-3 border-t pt-4">
@@ -81,7 +81,7 @@ async function Guide({ user, check }: { user: User; check: boolean }) {
   return (
     <>
       <AppHeader login={user.login} />
-      <Page title={tr("Set up Plenum")} intro={tr("Four steps. You can leave and come back at any time.")}>
+      <Page title={tr("Set up Phrenum")} intro={tr("Four steps. You can leave and come back at any time.")}>
         <Step done={hasModels} title={tr("1. Model key")}>
           <p><T k="Agents need one working model key." /></p>
           <Button asChild size="sm" variant={hasModels ? "outline" : "default"}><Link href="/settings"><T k="Model keys" /></Link></Button>

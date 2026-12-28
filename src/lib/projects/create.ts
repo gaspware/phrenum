@@ -81,7 +81,7 @@ export async function createProject(
   if ([branch, newBranch, from].some((name) => name && !BRANCH.test(name))) throw new ProjectError("branch");
   const repository = await findRepository(deps, userId, input.repositoryId);
   const { defaultBranch } = repository;
-  // Plenum never pushes to the default branch, so it cannot be worked on directly.
+  // Phrenum never pushes to the default branch, so it cannot be worked on directly.
   if (branch === defaultBranch || newBranch === defaultBranch) throw new ProjectError("default-branch");
   if (newBranch && (await branchNames(deps, userId, repository.fullName)).includes(newBranch)) {
     throw new ProjectError("branch-exists");

@@ -32,7 +32,7 @@ export const dynamic = "force-dynamic";
 
 const VARIABLES: Record<ReturnType<typeof missingSignInConfig>[number], string> = {
   DATABASE_URL: msg("Postgres connection string."),
-  APP_URL: msg("The public address of this site, such as https://plenum.example.com."),
+  APP_URL: msg("The public address of this site, such as https://phrenum.example.com."),
   APP_ENCRYPTION_KEY: msg("At least 32 random characters. Generate with: openssl rand -hex 32"),
 };
 
@@ -49,10 +49,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 async function Unconfigured({ missing }: { missing: ReturnType<typeof missingSignInConfig> }) {
   const tr = await getT();
   return (
-    <Centered title={tr("Plenum")} intro={tr("A self-hosted coding agent by Gaspware.")}>
+    <Centered title={tr("Phrenum")} intro={tr("A self-hosted coding agent by Gaspware.")}>
       <Card className="space-y-3">
         <h2 className="font-semibold"><T k="Finish setting up the server" /></h2>
-        <p className="text-sm"><T k="Set these environment variables, then restart Plenum." /></p>
+        <p className="text-sm"><T k="Set these environment variables, then restart Phrenum." /></p>
         <dl className="space-y-3 text-sm">
           {missing.map((name) => (
             <div key={name}>
@@ -98,7 +98,7 @@ async function SignedIn({ user }: { user: User }) {
         )}
         {update && (
           <p role="status" className="rounded-lg border p-3 text-sm">
-            <T k="Plenum {version} is available. <0>See what changed</0>" v={{ version: update.version }} c={[<Link key="0" className="underline" href="/server#update" />]} />
+            <T k="Phrenum {version} is available. <0>See what changed</0>" v={{ version: update.version }} c={[<Link key="0" className="underline" href="/server#update" />]} />
           </p>
         )}
         {!hasModels && (
@@ -150,7 +150,7 @@ async function SignedIn({ user }: { user: User }) {
                 {hasModels ? <T k={"Model key added."} /> : <Link className="underline" href="/settings"><T k="Add a model key." /></Link>}
               </li>
               <li>
-                <T k="Connect a code host. For GitHub, install your app on the repositories Plenum may use." />
+                <T k="Connect a code host. For GitHub, install your app on the repositories Phrenum may use." />
                 {user.role === "owner" && <> <Link className="underline" href="/setup"><T k="Open the setup guide." /></Link></>}
               </li>
               <li><T k="Create a project from one of them, or from a new empty one. Then describe the app you want in its chat." /></li>

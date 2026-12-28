@@ -1,9 +1,9 @@
 #!/bin/sh
 # plenum-window "<command>": runs a desktop program or game on a virtual screen and serves that screen
-# as a web page on $PORT, for Plenum's preview. No GPU and no sound: OpenGL is drawn by the CPU.
+# as a web page on $PORT, for Phrenum's preview. No GPU and no sound: OpenGL is drawn by the CPU.
 set -u
 command -v Xvfb >/dev/null || {
-  echo "The window view needs Plenum's default sandbox image built with GAMES=1."
+  echo "The window view needs Phrenum's default sandbox image built with GAMES=1."
   exit 1
 }
 DIR=/tmp/plenum-window

@@ -35,7 +35,7 @@ async function checkOut(deps: PullDeps, project: Checkout, pull: PendingPull, fr
     const output = async (...args: string[]) =>
       (await run(sandbox, id, [...GIT, ...args])).stdout.toString().trim();
     if (await output("status", "--porcelain")) {
-      throw new Declined("the Plenum workspace has uncommitted changes. Commit or discard them, then mention me again.");
+      throw new Declined("the Phrenum workspace has uncommitted changes. Commit or discard them, then mention me again.");
     }
     const token = await app.createCloneToken(pull.installationId, pull.repositoryId);
     let commit: string;
@@ -58,7 +58,7 @@ async function checkOut(deps: PullDeps, project: Checkout, pull: PendingPull, fr
         await output("merge", "--quiet", "--ff-only", commit);
         // Autopilot pushes, so it must not take the user's own commits along.
         if (pull.autopilot && (await output("rev-parse", "HEAD")) !== commit) {
-          throw new Declined("the Plenum workspace has commits that are not pushed. Push them, then mention me again.");
+          throw new Declined("the Phrenum workspace has commits that are not pushed. Push them, then mention me again.");
         }
       } catch (error) {
         if (previous) await output("switch", "--quiet", previous);

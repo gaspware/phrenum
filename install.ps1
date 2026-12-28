@@ -1,13 +1,13 @@
-# Installs or upgrades Plenum for use on this computer, on Windows 11. In PowerShell run as administrator:
+# Installs or upgrades Phrenum for use on this computer, on Windows 11. In PowerShell run as administrator:
 #
 #   irm https://raw.githubusercontent.com/gaspware/plenum/main/install.ps1 | iex
 #
-# Plenum runs in a WSL distribution of its own, named Plenum, with Docker Engine inside it.
+# Phrenum runs in a WSL distribution of its own, named Phrenum, with Docker Engine inside it.
 # Keep this file ASCII. It is run with iex, so it must not call exit.
 
-function Install-Plenum {
-    $distro = 'Plenum'
-    $url = 'http://app.plenum.localhost:3000'
+function Install-Phrenum {
+    $distro = 'Phrenum'
+    $url = 'http://app.phrenum.localhost:3000'
     # The branch or tag install.sh is taken from, for testing.
     $ref = if ($env:PLENUM_REF) { $env:PLENUM_REF } else { 'main' }
     if ($ref -notmatch '^[A-Za-z0-9._/-]+$') { throw "Not a branch or tag: $ref" }
@@ -29,7 +29,7 @@ function Install-Plenum {
     }
 
     if (@(wsl.exe --list --quiet) -notcontains $distro) {
-        Write-Host '==> Installing Ubuntu for Plenum'
+        Write-Host '==> Installing Ubuntu for Phrenum'
         wsl.exe --install -d Ubuntu-24.04 --name $distro --no-launch
         if ($LASTEXITCODE -ne 0) {
             throw 'Ubuntu could not be installed. Run "wsl --update", check that virtualization is on, and try again.'
@@ -53,10 +53,10 @@ function Install-Plenum {
 
     $script = "https://raw.githubusercontent.com/gaspware/plenum/$ref/install.sh"
     wsl.exe -d $distro -u root --exec sh -c "set -e; command -v curl >/dev/null || { apt-get update -q; apt-get install -y -q curl ca-certificates; }; curl -fsSL $script -o /root/install.sh; PLENUM_LOCAL=1 sh /root/install.sh"
-    if ($LASTEXITCODE -ne 0) { throw 'Plenum was not installed. See the messages above.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Phrenum was not installed. See the messages above.' }
 
     Write-Host "==> Open $url (the setup code, if you need one, is above)"
     Start-Process $url
 }
 
-Install-Plenum
+Install-Phrenum

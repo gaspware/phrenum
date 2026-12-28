@@ -16,7 +16,7 @@ export const ACTIONS = {
 export type Action = keyof typeof ACTIONS;
 
 /**
- * A task has a shell and the network, so only an event whose text Plenum wrote itself may queue one.
+ * A task has a shell and the network, so only an event whose text Phrenum wrote itself may queue one.
  * The others carry text that strangers can write, and get a plan run, which only reads.
  * Neither pushes anything, so no automation can cause the event that starts another.
  */

@@ -1,6 +1,6 @@
 /**
  * The user's published apps: whether each answers, checked from this server. It therefore says
- * nothing about Plenum's own server being down.
+ * nothing about Phrenum's own server being down.
  */
 import { and, asc, count, eq, gte, lt, sql } from "drizzle-orm";
 
@@ -45,7 +45,7 @@ const DEPS: Deps = { send: guardedProbe, alert: sendAlert };
 
 async function ping(url: string, send: typeof fetch) {
   try {
-    const response = await send(url, { signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Plenum" } });
+    const response = await send(url, { signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Phrenum" } });
     await response.body?.cancel();
     // A redirect or a sign-in wall is an app that answers.
     const ok = response.status < 400 || response.status === 401 || response.status === 403;

@@ -56,7 +56,7 @@ export default async function AccountSettings({ searchParams }: PageProps<"/sett
   return (
     <>
       <AppHeader current="/settings" login={user.login} />
-      <Page title={tr("Settings")} intro={tr("Plenum needs one working model key. Keys are stored encrypted and never shown again.")}>
+      <Page title={tr("Settings")} intro={tr("Phrenum needs one working model key. Keys are stored encrypted and never shown again.")}>
         {user.role === "owner" && <Tabs label={tr("Settings pages")} current="/settings" links={OWNER_PAGES} />}
         {saved !== undefined && <p role="status" className="rounded-md border p-3 text-sm"><T k="Key saved." /></p>}
         {removed !== undefined && <p role="status" className="rounded-md border p-3 text-sm"><T k="Key removed." /></p>}

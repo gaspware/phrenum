@@ -25,7 +25,7 @@ export function Quality({ projectId, initial }: { projectId: string; initial: Qu
     <Card id="quality" className="scroll-mt-4 space-y-3 text-sm">
       <h2 className="text-base font-semibold"><T k="Pull request checks" /></h2>
       <p className="text-muted-foreground">
-        <T k="Run in the sandbox after Plenum pushes to a pull request, and written into its description." />
+        <T k="Run in the sandbox after Phrenum pushes to a pull request, and written into its description." />
       </p>
       {(Object.keys(CHECKS) as Check[]).map((check) => (
         <label key={check} className="flex items-center gap-2">

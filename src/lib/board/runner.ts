@@ -97,7 +97,7 @@ export async function startQueuedTasks(deps: BoardDeps, now = new Date()) {
 
 function message({ prompt, openPullRequest }: Task) {
   const after = openPullRequest
-    ? "Plenum commits your changes, pushes them and opens a pull request when you finish."
+    ? "Phrenum commits your changes, pushes them and opens a pull request when you finish."
     : "Your changes stay uncommitted for the user to review.";
   return `${prompt}\n\nThis task comes from the user's queue, and nobody may be watching to answer questions. ` +
     `Do not commit or push. ${after}`;

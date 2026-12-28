@@ -209,7 +209,7 @@ export default async function ProjectSettings({ params, searchParams }: PageProp
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="autopilot" defaultChecked={project.autopilot} />
-                <T k="Pull request autopilot: also fix review comments on Plenum’s pull requests and push (never merges)" />
+                <T k="Pull request autopilot: also fix review comments on Phrenum’s pull requests and push (never merges)" />
               </label>
               <label className="block text-sm">
                 <T k="Backup models, tried in order when a model is down or rate-limited (one provider/model per line)" />

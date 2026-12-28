@@ -9,7 +9,7 @@ import { readLimited } from "@/lib/request-body";
 
 const MAX_BODY = 10_000;
 
-/** Public: the board's two forms, `idea` and `vote`. They come from Plenum's own page. */
+/** Public: the board's two forms, `idea` and `vote`. They come from Phrenum's own page. */
 export async function POST(request: Request, { params }: RouteContext<"/api/feedback/[key]">) {
   const { key } = await params;
   const db = getDb();

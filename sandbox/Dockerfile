@@ -44,7 +44,7 @@ COPY --chmod=755 php-each.sh /usr/local/bin/php-each
 COPY --from=composer:2.9@sha256:b09bccd91a78fe8a9ab4b33d707b862e8fe54fec17782e32683ad2a69c46867d /usr/bin/composer /usr/local/bin/composer
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/
 COPY --from=docker /usr/local/libexec/docker/cli-plugins /usr/local/libexec/docker/cli-plugins
-# A project with its own image takes Plenum's tools from here, so ripgrep is among them.
+# A project with its own image takes Phrenum's tools from here, so ripgrep is among them.
 RUN cp /usr/bin/rg /usr/local/bin/rg
 COPY fsop.mjs browser.mjs claude-chat.mjs /usr/local/lib/plenum/
 # The editor's code intelligence for TypeScript and Python, and axe-core for the accessibility check.
@@ -146,5 +146,5 @@ RUN mkdir /workspace /home/node/.claude /home/node/.codex /home/node/.vibe /home
 USER node
 WORKDIR /workspace
 CMD ["sleep", "infinity"]
-# Lets automatic cleanup remove old builds of Plenum's images, and no one else's.
+# Lets automatic cleanup remove old builds of Phrenum's images, and no one else's.
 LABEL plenum.image=1

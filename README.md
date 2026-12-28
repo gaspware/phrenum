@@ -1,8 +1,8 @@
-# Plenum
+# Phrenum
 
 Self-hosted coding agent web app, developed by Gaspware.
 
-Plenum runs as a Compose stack: the web app, PostgreSQL, a Docker proxy and the sandbox image. **It is for a trusted Docker host and trusted users** (see [Sandboxes](#sandboxes)).
+Phrenum runs as a Compose stack: the web app, PostgreSQL, a Docker proxy and the sandbox image. **It is for a trusted Docker host and trusted users** (see [Sandboxes](#sandboxes)).
 
 To install on a Linux server with a domain pointing to it:
 
@@ -52,7 +52,7 @@ For development: `npm ci`, then `npm run lint`, `npm run typecheck` and `npm tes
 ## Deploy on Coolify
 
 1. Create an application from the `gaspware/plenum` repository, branch `main`, with the **Docker Compose** build strategy and `/docker-compose.coolify.yml`. `main` is the latest release; to stay on one version line, see [Version branches](docs/install.md#version-branches).
-2. Set the domain of the `web` service, such as `https://plenum.example.com:3000`. Coolify's Traefik serves it with TLS. Give no other service a domain, and leave **Connect to predefined network** off.
+2. Set the domain of the `web` service, such as `https://phrenum.example.com:3000`. Coolify's Traefik serves it with TLS. Give no other service a domain, and leave **Connect to predefined network** off.
    Under **Advanced > Build**, set **Build arguments** to **Managed manually in Dockerfile**. Otherwise Coolify's Dockerfile rewriting copies the web Dockerfile into the sandbox one and the build fails on `/package.json: not found`.
 3. Set the environment variables below.
 4. Install the [host firewall](#host-firewall-required) on the server.
@@ -82,17 +82,17 @@ Database migrations run when the server starts.
 
 ## The agents' browser
 
-Builder and Reviewer can use the running app in a headless Chromium inside the task's sandbox: open a page, click, type and take screenshots that show up in the chat. It starts the app with the preview's command, needs no `PREVIEW_URL`, has the sandbox's network limits and no Plenum session, and closes after five idle minutes. A sandbox created before the image had a browser is recreated the first time it is needed: the workspace stays, other files in the container do not.
+Builder and Reviewer can use the running app in a headless Chromium inside the task's sandbox: open a page, click, type and take screenshots that show up in the chat. It starts the app with the preview's command, needs no `PREVIEW_URL`, has the sandbox's network limits and no Phrenum session, and closes after five idle minutes. A sandbox created before the image had a browser is recreated the first time it is needed: the workspace stays, other files in the container do not.
 
 ## Live app preview
 
 The workspace's **Preview** tab runs a project's app in its sandbox and shows it beside the chat. The app is untrusted code, so it gets its own origin:
 
-1. Add a DNS record for a second hostname, such as `preview.plenum.example.com`, pointing at the server.
-2. In Coolify, add it as another domain of the `web` service, with port 3001: `https://preview.plenum.example.com:3001`.
-3. Set `PREVIEW_URL=https://preview.plenum.example.com` and redeploy.
+1. Add a DNS record for a second hostname, such as `preview.phrenum.example.com`, pointing at the server.
+2. In Coolify, add it as another domain of the `web` service, with port 3001: `https://preview.phrenum.example.com:3001`.
+3. Set `PREVIEW_URL=https://preview.phrenum.example.com` and redeploy.
 
-Only the project's owner, signed in to Plenum, can open a preview. Traffic reaches the sandbox through `docker exec`, so the firewall and networks stay as they are. All projects share the preview origin: opening another project's preview clears the previous app's browser storage, and one project's preview works at a time per browser. Service workers are refused.
+Only the project's owner, signed in to Phrenum, can open a preview. Traffic reaches the sandbox through `docker exec`, so the firewall and networks stay as they are. All projects share the preview origin: opening another project's preview clears the previous app's browser storage, and one project's preview works at a time per browser. Service workers are refused.
 
 ## Games and desktop programs
 
@@ -121,7 +121,7 @@ The owner finds health checks (sandbox firewall, webhooks, disk, backups) and ea
 
 ## GitHub App (sign-in)
 
-Create a GitHub App (Settings → Developer settings → GitHub Apps) named Plenum, developed by Gaspware.
+Create a GitHub App (Settings → Developer settings → GitHub Apps) named Phrenum, developed by Gaspware.
 
 - Callback URL: `APP_URL` + `/api/auth/callback`
 - Webhook URL: `APP_URL` + `/api/github/webhook`, with a secret
@@ -130,19 +130,19 @@ Create a GitHub App (Settings → Developer settings → GitHub Apps) named Plen
 - Optional: Dependabot alerts (read), to list dependency alerts and fix them from the repository tab.
 - Optional: Repository creation (read and write), to create repositories from the New project page. Each existing installation has to accept it.
 - Events: check suite, check run, workflow run, status, issue comment, pull request review, pull request review comment
-- Generate a private key, and install the app on the repositories Plenum should work on
+- Generate a private key, and install the app on the repositories Phrenum should work on
 
 People sign in with GitHub, GitLab, Gitea, an email password or a passkey, with optional two-factor codes. The first account becomes the owner: an allowlisted provider sign-in, or an email account made at `/setup` with the code from the server log. The owner can invite people by email, approve other accounts, and remove them again under **Settings > Server**. Under **Member limits** there, the owner sets a monthly budget and a task limit for each member, and confirms a member's email on servers that send none.
 
 ### CI repair and mentions
 
-- **CI repair:** a failed check, workflow run or status on a commit that Plenum's agent pushed starts a repair run, up to the project's attempt limit. Failures on other commits start nothing. It needs the Checks, Commit statuses and Actions read permissions.
-- **Mentions:** `@<app-slug>` in an issue, pull request or review comment starts a run only if the author can sign in to Plenum and has write access to the repository. Mentions in quotes and code are ignored. On a pull request, the run works on its branch, which becomes the project's working branch; pull requests from forks and uncommitted changes are declined. A mention on an issue switches back to the project's own branch.
-- **Autopilot** (project setting, off by default): review comments and change requests on pull requests Plenum pushed start a run that commits and pushes, and failing checks are repaired. No mention is needed, but the reviewer needs write access; bots are ignored. It shares the CI repair attempt limit and never merges. On Gitea only the review's own text arrives, not its inline comments. A Gitea webhook added earlier needs the pull request review event.
+- **CI repair:** a failed check, workflow run or status on a commit that Phrenum's agent pushed starts a repair run, up to the project's attempt limit. Failures on other commits start nothing. It needs the Checks, Commit statuses and Actions read permissions.
+- **Mentions:** `@<app-slug>` in an issue, pull request or review comment starts a run only if the author can sign in to Phrenum and has write access to the repository. Mentions in quotes and code are ignored. On a pull request, the run works on its branch, which becomes the project's working branch; pull requests from forks and uncommitted changes are declined. A mention on an issue switches back to the project's own branch.
+- **Autopilot** (project setting, off by default): review comments and change requests on pull requests Phrenum pushed start a run that commits and pushes, and failing checks are repaired. No mention is needed, but the reviewer needs write access; bots are ignored. It shares the CI repair attempt limit and never merges. On Gitea only the review's own text arrives, not its inline comments. A Gitea webhook added earlier needs the pull request review event.
 
 ## iPhone apps
 
-A GitHub project can build for iPhone on GitHub's Mac machines (**Outputs > iPhone app**). Plenum's GitHub App may not write workflow files, so you add `.github/workflows/plenum-ios.yml` yourself from the link there. A build pushes a `plenum-ios/…` branch at the published commit and removes the previous one. Other workflows that run on every push run on it too.
+A GitHub project can build for iPhone on GitHub's Mac machines (**Outputs > iPhone app**). Phrenum's GitHub App may not write workflow files, so you add `.github/workflows/plenum-ios.yml` yourself from the link there. A build pushes a `plenum-ios/…` branch at the published commit and removes the previous one. Other workflows that run on every push run on it too.
 
 - **Test build:** for the iOS Simulator, with no Apple account. Download it from the run on GitHub.
 - **TestFlight:** needs an Apple developer account, the app created in App Store Connect, and the repository secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` (an API key with the Admin role). The build job never gets them; a second job signs and uploads what it built.
@@ -152,11 +152,11 @@ A GitHub project can build for iPhone on GitHub's Mac machines (**Outputs > iPho
 
 ## Claude Code
 
-Off by default. With `CLAUDE_CODE=1` the sandbox image includes the published Claude Code package, unmodified, and each task gets a **Run Claude Code** terminal beside the shell. By turning it on you accept Anthropic's [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) and the [conditions for offering Claude Code](https://code.claude.com/docs/en/legal-and-compliance). Rebuild the images after changing it. A project can also be a **terminal project** that runs Claude Code (chosen when it is created, or in its settings): the terminal, files and editor, without Plenum's agents.
+Off by default. With `CLAUDE_CODE=1` the sandbox image includes the published Claude Code package, unmodified, and each task gets a **Run Claude Code** terminal beside the shell. By turning it on you accept Anthropic's [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) and the [conditions for offering Claude Code](https://code.claude.com/docs/en/legal-and-compliance). Rebuild the images after changing it. A project can also be a **terminal project** that runs Claude Code (chosen when it is created, or in its settings): the terminal, files and editor, without Phrenum's agents.
 
 - Each user signs in with their own account. The login is kept in a volume per user, outside database backups, and deleted from **Settings**.
-- It runs in a container of its own, so Plenum's agents cannot read the login. Code from the repository that Claude Code runs can, so use it on repositories you trust. In a project shared with editors, the terminal too ignores the repository's Claude Code settings, hooks and MCP servers, and git hooks.
-- Plenum's budgets, usage page and approvals do not apply to it.
+- It runs in a container of its own, so Phrenum's agents cannot read the login. Code from the repository that Claude Code runs can, so use it on repositories you trust. In a project shared with editors, the terminal too ignores the repository's Claude Code settings, hooks and MCP servers, and git hooks.
+- Phrenum's budgets, usage page and approvals do not apply to it.
 - `CLAUDE_CODE_CHAT=1` also adds a chat view on it (`claude -p`), which sends only what you type and asks before Claude Code changes files or runs commands. It ignores the repository's own Claude Code settings, hooks and MCP servers. Anthropic's policy does not clearly allow this view; turn it on at your own risk. A restart of the app starts its conversations over.
 - The container has `CLAUDE_CODE_MEMORY_MB` (4096) of memory. At most `CLAUDE_CODE_MAX_RUNNING` (1) run at once; opening another stops the least recently used.
 
@@ -184,7 +184,7 @@ A project setting (**Network**). Its containers then have no direct internet: an
 
 Each project runs in its own container, on its own network and workspace volume.
 
-**This deployment is for a trusted Coolify host and trusted users.** The app manages containers through Plenum's own Docker proxy (`docker-proxy/proxy.mjs`), which is required: never mount the Docker socket into the app, because that is root on the host. The proxy reads every request and its body, and allows only unprivileged sandbox containers, without host directories or host namespaces.
+**This deployment is for a trusted Coolify host and trusted users.** The app manages containers through Phrenum's own Docker proxy (`docker-proxy/proxy.mjs`), which is required: never mount the Docker socket into the app, because that is root on the host. The proxy reads every request and its body, and allows only unprivileged sandbox containers, without host directories or host namespaces.
 
 ### Images and services
 
@@ -196,7 +196,7 @@ Docker alone does not stop a sandbox from reaching the host, cloud metadata, or 
 
 ```ini
 [Unit]
-Description=Plenum sandbox firewall
+Description=Phrenum sandbox firewall
 After=docker.service
 Requires=docker.service
 PartOf=docker.service
@@ -258,12 +258,12 @@ docker start <web-container>
 
 Everyone signs in again afterwards. In Coolify, keep **Delete unused volumes** off.
 
-## How Plenum is built
+## How Phrenum is built
 
-Plenum is an AI coding tool, and it's built with AI coding tools. Most of the code was written with Claude, with help from Cursor and local models, and most commits are made through Claude. Gaspware decides what gets built, tests it and is responsible for every release.
+Phrenum is an AI coding tool, and it's built with AI coding tools. Most of the code was written with Claude, with help from Cursor and local models, and most commits are made through Claude. Gaspware decides what gets built, tests it and is responsible for every release.
 
 Changes go through pull requests, and automated tests are run before a release. Found something wrong? Please [open an issue](https://github.com/gaspware/plenum/issues), or [report security problems privately](https://github.com/gaspware/plenum/security/advisories/new).
 
 ## License
 
-[GNU Affero General Public License v3.0](LICENSE). If you offer a changed Plenum to others over a network, you must offer them its source.
+[GNU Affero General Public License v3.0](LICENSE). If you offer a changed Phrenum to others over a network, you must offer them its source.

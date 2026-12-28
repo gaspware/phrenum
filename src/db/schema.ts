@@ -120,7 +120,7 @@ export const forgeAccounts = pgTable(
     accessExpiresAt: timestamp({ withTimezone: true }).notNull(),
     refreshExpiresAt: timestamp({ withTimezone: true }).notNull(),
   },
-  // One Plenum user per account, so that a comment there is one person's.
+  // One Phrenum user per account, so that a comment there is one person's.
   (t) => [primaryKey({ columns: [t.userId, t.forge] }), unique().on(t.forge, t.externalId)],
 );
 
@@ -239,7 +239,7 @@ export const projects = pgTable("projects", {
   repository: text().notNull(),
   /** Where the repository lives: github, gitlab or gitea. */
   forge: text().notNull().default("github"),
-  /** "terminal": worked on with a terminal agent (Claude Code) alone, without Plenum's agents. Can be changed; nothing else depends on it. */
+  /** "terminal": worked on with a terminal agent (Claude Code) alone, without Phrenum's agents. Can be changed; nothing else depends on it. */
   kind: text().$type<ProjectKind>().notNull().default("plenum"),
   baseBranch: text().notNull(),
   workingBranch: text().notNull(),
@@ -261,7 +261,7 @@ export const projects = pgTable("projects", {
   autoRepair: boolean().notNull().default(true),
   /** Keeps a checkout for the next task cloned and set up ahead of time. */
   fasterStarts: boolean().notNull().default(false),
-  /** Review comments on Plenum's pull requests start runs that commit and push. */
+  /** Review comments on Phrenum's pull requests start runs that commit and push. */
   autopilot: boolean().notNull().default(false),
   /** The Coolify application the Deploy button deploys. */
   coolifyApp: text(),
@@ -273,7 +273,7 @@ export const projects = pgTable("projects", {
   devSetup: jsonb().$type<DevSetup>(),
   /** The public feedback board's address. Null while the board is off. */
   feedbackKey: text().unique(),
-  /** The sandbox's Docker image. Null for Plenum's own. */
+  /** The sandbox's Docker image. Null for Phrenum's own. */
   sandboxImage: text(),
   /** A Docker daemon beside the sandbox. Only on the owner's own computer. */
   docker: boolean().notNull().default(false),
@@ -289,7 +289,7 @@ export const projects = pgTable("projects", {
     /** Ids of the best practice packs that are on. See lib/packs. */
     practicePacks: jsonb().$type<string[]>().notNull().default([]),
     doneRules: jsonb().$type<DoneRules>().notNull().default({}),
-  /** The computer the sandboxes run on. Null for the Plenum server. */
+  /** The computer the sandboxes run on. Null for the Phrenum server. */
   runnerId: uuid().references(() => runners.id, { onDelete: "set null" }),
   /** Pinned projects are listed first. */
   pinned: boolean().notNull().default(false),
@@ -741,7 +741,7 @@ export const auditEvents = pgTable(
   (t) => [index().on(t.userId, t.id)],
 );
 
-/** Commits Plenum pushed. CI failures on any other commit are only shown. */
+/** Commits Phrenum pushed. CI failures on any other commit are only shown. */
 export const agentCommits = pgTable(
   "agent_commits",
   {
@@ -950,7 +950,7 @@ export const customAgents = pgTable(
   (t) => [unique().on(t.userId, t.name)],
 );
 
-/** A user's queue of tasks, which Plenum works through in order. See lib/board. */
+/** A user's queue of tasks, which Phrenum works through in order. See lib/board. */
 export const boardTasks = pgTable(
   "board_tasks",
   {
@@ -986,7 +986,7 @@ export const boards = pgTable("boards", {
   running: boolean().notNull().default(false),
   /** When to begin, as for overnight work. Null begins at once. */
   startsAt: timestamp({ withTimezone: true }),
-  /** Why Plenum paused the queue by itself. */
+  /** Why Phrenum paused the queue by itself. */
   reason: text(),
 });
 
@@ -1037,7 +1037,7 @@ export const reportKeys = pgTable(
   (t) => [index().on(t.projectId)],
 );
 
-/** One group of like reports. Everything in it was sent by strangers, as far as Plenum knows. */
+/** One group of like reports. Everything in it was sent by strangers, as far as Phrenum knows. */
 export const reports = pgTable(
   "reports",
   {
@@ -1270,7 +1270,7 @@ export const trackers = pgTable(
     source: text().notNull(),
     /** JSON with the credentials, encrypted with APP_ENCRYPTION_KEY. */
     config: text().notNull(),
-    /** Whether Plenum comments on an issue when its task ends. */
+    /** Whether Phrenum comments on an issue when its task ends. */
     comment: boolean().notNull().default(false),
     lastSyncAt: timestamp({ withTimezone: true }),
     lastError: text(),

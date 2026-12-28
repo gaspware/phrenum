@@ -25,7 +25,7 @@ export async function GET(request: Request, { params }: Context) {
     const name = encodeURIComponent(path.slice(path.lastIndexOf("/") + 1));
     return new Response(new Uint8Array(data), {
       headers: {
-        // Repository files never render as pages on Plenum's own address.
+        // Repository files never render as pages on Phrenum's own address.
         "content-type": type ?? "application/octet-stream",
         "content-disposition": `${type ? "inline" : "attachment"}; filename*=UTF-8''${name}`,
         "x-content-type-options": "nosniff",

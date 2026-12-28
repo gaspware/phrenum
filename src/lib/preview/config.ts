@@ -10,7 +10,7 @@ export function previewConfig(env: Record<string, string | undefined> = process.
     return { problem: msg("PREVIEW_URL and APP_URL must be full URLs, such as https://preview.example.com.") } as const;
   }
   // Cookies ignore ports, so another port on the same hostname would share them.
-  if (url.hostname === app.hostname) return { problem: msg("PREVIEW_URL must use a different hostname than Plenum.") } as const;
+  if (url.hostname === app.hostname) return { problem: msg("PREVIEW_URL must use a different hostname than Phrenum.") } as const;
   return { origin: url.origin, appOrigin: app.origin, secure: url.protocol === "https:" } as const;
 }
 

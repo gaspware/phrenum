@@ -19,7 +19,7 @@ const PRESETS = [
     limits: { runTokens: 200_000, maxSteps: 40, maxSubagentCalls: 12 },
   },
   {
-    name: msg("Hands-off"), about: msg("Longer runs, faster starts, and Plenum repairs CI and answers review comments by pushing."),
+    name: msg("Hands-off"), about: msg("Longer runs, faster starts, and Phrenum repairs CI and answers review comments by pushing."),
     ticked: { autoModels: false, autoRepair: true, autopilot: true, fasterStarts: true },
     limits: { runTokens: 400_000, maxSteps: 80, maxSubagentCalls: 20 },
   },

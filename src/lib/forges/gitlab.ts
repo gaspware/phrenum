@@ -136,8 +136,8 @@ export function gitlabApp(supply: () => Promise<string>): ForgeApp {
       })));
     },
 
-    // There is no app to mention. People write @plenum, and Plenum answers as the connected user.
-    appSlug: async () => "plenum",
+    // There is no app to mention. People write @phrenum (or the older @plenum), and Phrenum answers as the connected user.
+    appSlug: async () => "phrenum",
     async getPull(token, repository, number) {
       const pull = await request(`${project(repository)}/merge_requests/${number}`, token);
       return { branch: pull.source_branch, fork: pull.source_project_id !== pull.target_project_id };

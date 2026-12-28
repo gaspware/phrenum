@@ -154,7 +154,7 @@ type Get = (url: URL, signal: AbortSignal) => Promise<Response>;
 const get: Get = (url, signal) =>
   (undiciFetch as unknown as (input: URL, init: object) => Promise<Response>)(url, {
     redirect: "manual", signal, dispatcher: publicOnly,
-    headers: { accept: "text/html,text/markdown,text/plain,application/json;q=0.9,*/*;q=0.1", "user-agent": "Plenum" },
+    headers: { accept: "text/html,text/markdown,text/plain,application/json;q=0.9,*/*;q=0.1", "user-agent": "Phrenum" },
   });
 
 async function readCapped(response: Response) {
