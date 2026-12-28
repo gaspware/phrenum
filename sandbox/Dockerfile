@@ -49,6 +49,10 @@ RUN cp /usr/bin/rg /usr/local/bin/rg
 COPY fsop.mjs browser.mjs claude-chat.mjs /usr/local/lib/plenum/
 # The editor's code intelligence for TypeScript and Python, and axe-core for the accessibility check.
 RUN npm install --prefix /usr/local/lib/plenum/ts --no-audit --no-fund typescript@7.1.2 pyright@1.1.414 axe-core@4.14.1 && npm cache clean --force
+# And for PHP: phpactor (MIT), pinned.
+RUN curl -fsSL -o /usr/local/lib/plenum/phpactor https://github.com/phpactor/phpactor/releases/download/2026.11.22.0/phpactor.phar \
+  && echo "1ae84e18348754a94ad28b14d3ec341aded0d2c082be61e155bc33fc42690659  /usr/local/lib/plenum/phpactor" | sha256sum -c - \
+  && chmod 755 /usr/local/lib/plenum/phpactor
 # Office Scripts: Microsoft's ExcelScript types (MIT), pinned, for `office-check`.
 COPY office-globals.dts /usr/local/lib/plenum/office-globals.d.ts
 COPY office-check.sh /usr/local/bin/office-check

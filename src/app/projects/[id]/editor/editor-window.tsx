@@ -50,7 +50,7 @@ export function EditorWindow({ projectId, scope, repository, branch }: Props) {
     requestAnimationFrame(() => terminalInput.current?.focus());
   }
 
-  const fileActions = useFileActions({ projectId, scope, tabs, onOpen: open });
+  const fileActions = useFileActions({ projectId, scope, tabs, paths: files.listing?.paths, onOpen: open });
 
   useShortcut("quickOpen", () => setQuickOpen(true));
   useShortcut("terminal", focusTerminal);

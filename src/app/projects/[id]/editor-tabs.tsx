@@ -10,6 +10,7 @@ import { useStored, writeStored } from "@/lib/ui/stored";
 import { closeTab, moveTabs, NO_TABS, openTab, splitTabs, tabLabels, within, type Tabs } from "@/lib/ui/tabs";
 
 import { Editor, type Reveal } from "./editor";
+import { SettingsMenu } from "./editor-settings";
 import { GitMark } from "./git-marks";
 import { Problems } from "./problems";
 import type { Place } from "./search";
@@ -169,6 +170,7 @@ export function EditorTabs({ projectId, scope, tabs, onAsk, status }: Props) {
           <T k="Split" />
         </button>
       )}
+      <SettingsMenu />
       </div>
       <div className={`flex min-h-0 flex-1 flex-col gap-2 ${side ? "@2xl:flex-row" : ""}`}>
       {tabs.mounted.map((path) => (

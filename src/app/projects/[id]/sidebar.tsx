@@ -66,6 +66,7 @@ export function Sidebar({ projectId, scope, tabs, files, actions, onOpen, onReve
           </Button>
           <NewButtons create={actions.create} />
           <ImportFolder projectId={projectId} scope={scope} />
+          <Button type="button" variant="outline" size="sm" className="col-span-2" onClick={actions.upload}><T k="Upload files" /></Button>
         </div>
         <FileTree listing={files.listing} error={files.error} selected={tabs.active} onOpen={onOpen} onMenu={actions.onMenu} status={files.status} />
       </div>

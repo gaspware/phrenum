@@ -1,16 +1,6 @@
 "use client";
 
-import { css } from "@codemirror/lang-css";
-import { go } from "@codemirror/lang-go";
-import { html } from "@codemirror/lang-html";
-import { javascript } from "@codemirror/lang-javascript";
-import { json } from "@codemirror/lang-json";
-import { markdown } from "@codemirror/lang-markdown";
-import { python } from "@codemirror/lang-python";
-import { yaml } from "@codemirror/lang-yaml";
-import { StreamLanguage, syntaxHighlighting } from "@codemirror/language";
-import { shell } from "@codemirror/legacy-modes/mode/shell";
-import { vb } from "@codemirror/legacy-modes/mode/vb";
+import { syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, Text, type Extension } from "@codemirror/state";
 import { classHighlighter } from "@lezer/highlight";
 import { basicSetup, EditorView } from "codemirror";
@@ -20,34 +10,22 @@ import { T, useT } from "@/lib/i18n/client";
 import { Button } from "@/components/ui/button";
 import type { OpenFile } from "@/lib/files";
 import type { FileStatus } from "@/lib/files/git";
+import { imageType } from "@/lib/files/raw";
 import { ASK_AI, FILES_CHANGED } from "@/lib/files/signals";
 import { useCommands } from "@/lib/ui/commands";
 import { SHORTCUTS, useShortcut } from "@/lib/ui/shortcuts";
 import { scoped } from "@/lib/ui/scope";
 
+import { suggestions, type Ask } from "./editor-ai";
+import { languageFor } from "./editor-languages";
+import { appearance, indentation, useEditorSettings } from "./editor-settings";
 import { gitExtension } from "./git-marks";
 import { Intelligence, SUPPORTED } from "./intelligence";
 import type { Place } from "./search";
 
-const LANGUAGES: [RegExp, () => Extension][] = [
-  [/\.[cm]?js$|\.jsx$/i, () => javascript({ jsx: true })],
-  [/\.[cm]?ts$/i, () => javascript({ typescript: true })],
-  [/\.tsx$/i, () => javascript({ typescript: true, jsx: true })],
-  [/\.py$/i, python],
-  [/\.json$/i, json],
-  [/\.(md|markdown)$/i, markdown],
-  [/\.ya?ml$/i, yaml],
-  [/\.css$/i, css],
-  [/\.html?$/i, html],
-  [/\.(sh|bash|zsh)$/i, () => StreamLanguage.define(shell)],
-  [/\.go$/i, go],
-  [/\.(bas|cls|frm|vba)$/i, () => StreamLanguage.define(vb)],
-  [/\.osts$/i, json],
-];
-
 /** Colors come from globals.css, so the editor follows the theme without being rebuilt. */
 const THEME = EditorView.theme({
-  "&": { height: "100%", fontSize: "13px" },
+  "&": { height: "100%" },
   "& .cm-scroller": { overflow: "auto" },
   "& .cm-gutters": { backgroundColor: "var(--muted)", color: "var(--muted-foreground)", border: "none" },
   "& .cm-cursor": { borderLeftColor: "var(--foreground)" },
@@ -144,6 +122,86 @@ export function Editor({ projectId, scope, path, active, focused, onDirty, onAsk
   const source = status?.mark === "M" ? path : status?.mark === "R" ? status.from : undefined;
   const [formatting, setFormatting] = useState(false);
   const formattable = FORMATTABLE.test(path) && !notice;
+  const settings = useEditorSettings();
+  const [look] = useState(() => new Compartment());
+  const [ai] = useState(() => new Compartment());
+  /** The file as it was before an AI edit that has not been kept or undone. */
+  const [proposal, setProposal] = useState<string>();
+  const [editing, setEditing] = useState(false);
+  /** Counts changes, so automatic saving waits for a pause. */
+  const [edits, setEdits] = useState(0);
+
+  const askModel = useCallback(async (body: object, signal?: AbortSignal) => {
+    const response = await fetch(scoped(`/api/projects/${projectId}/assist`, scope), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ path, ...body }),
+      signal,
+    });
+    if (!response.ok) throw new Error(await response.text());
+    return ((await response.json()) as { text: string }).text;
+  }, [projectId, scope, path]);
+
+  useEffect(() => {
+    view.current?.dispatch({ effects: look.reconfigure(appearance(settings)) });
+  }, [settings, loaded, look]);
+
+  useEffect(() => {
+    const complete: Ask = (before, after, signal) =>
+      askModel({ kind: "complete", before, after }, signal).catch((failure: Error) => {
+        if (!signal.aborted) setError(failure.message);
+        return "";
+      });
+    view.current?.dispatch({ effects: ai.reconfigure(settings.complete ? suggestions(complete) : []) });
+  }, [settings.complete, loaded, ai, askModel]);
+
+  useEffect(() => {
+    if (!settings.autosave || !dirty || conflict || proposal !== undefined) return;
+    const timer = setTimeout(() => actions.current?.save(), 1000);
+    return () => clearTimeout(timer);
+  }, [settings.autosave, dirty, conflict, proposal, edits]);
+
+  async function editSelection() {
+    const target = view.current;
+    if (!target || !selection || editing) return;
+    const instruction = question.trim();
+    if (!instruction) return setError(tr("Say what to change first."));
+    if (selection.text.length > MAX_ASK) return setError(tr("The selection is too long to send."));
+    const { doc } = target.state;
+    const chosen = target.state.selection.main;
+    // With its indentation, so the model sees and returns whole lines.
+    const line = doc.lineAt(chosen.from);
+    const from = doc.sliceString(line.from, chosen.from).trim() ? chosen.from : line.from;
+    const { to } = chosen;
+    setEditing(true);
+    setError("");
+    try {
+      const text = await askModel({
+        kind: "edit", instruction, selection: doc.sliceString(from, to),
+        before: doc.sliceString(Math.max(0, from - 4000), from), after: doc.sliceString(to, to + 4000),
+      });
+      if (view.current !== target) return;
+      if (target.state.doc !== doc) return setError(tr("The file changed while the model worked. Try again."));
+      if (!text) return setError(tr("The model wrote nothing."));
+      setProposal((before) => before ?? doc.toString());
+      const insert = Text.of(text.split(/\r\n|\r|\n/));
+      // A cursor is set: a selection that is replaced whole would come out back to front.
+      target.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.ai" });
+      setQuestion("");
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setEditing(false);
+    }
+  }
+
+  function undoProposal() {
+    const target = view.current;
+    if (target && proposal !== undefined) {
+      target.dispatch({ changes: { from: 0, to: target.state.doc.length, insert: proposal }, selection: { anchor: 0 }, userEvent: "undo" });
+    }
+    setProposal(undefined);
+  }
 
   async function format() {
     const target = view.current;
@@ -172,6 +230,7 @@ export function Editor({ projectId, scope, path, active, focused, onDirty, onAsk
     if (from === before.length && from === after.length) return;
     target.dispatch({
       changes: { from, to: before.length - end, insert: Text.of(after.slice(from, after.length - end).split("\n")) },
+      ...(!target.state.selection.main.empty && { selection: { anchor: from } }),
       userEvent: "input.format",
     });
   }
@@ -207,9 +266,11 @@ export function Editor({ projectId, scope, path, active, focused, onDirty, onAsk
 
   useEffect(() => {
     view.current?.dispatch({
-      effects: changes.reconfigure(committed === undefined ? [] : gitExtension(committed, diff)),
+      effects: changes.reconfigure(
+        proposal !== undefined ? gitExtension(proposal, true) : committed === undefined ? [] : gitExtension(committed, diff),
+      ),
     });
-  }, [committed, diff, loaded, changes]);
+  }, [committed, diff, proposal, loaded, changes]);
 
   useEffect(() => {
     jump.current = reveal;
@@ -233,20 +294,26 @@ export function Editor({ projectId, scope, path, active, focused, onDirty, onAsk
 
     function show(content: string, version: string) {
       const separator = content.includes("\r\n") ? "\r\n" : "\n";
-      const language = LANGUAGES.find(([pattern]) => pattern.test(path))?.[1];
       const state = EditorState.create({
         doc: content,
         extensions: [
+          // Before the basics, so that its Tab comes after completion's own keys.
+          ai.of([]),
           basicSetup,
+          indentation(content),
+          look.of([]),
           changes.of([]),
           extra.of([]),
           EditorState.lineSeparator.of(separator),
-          language?.() ?? [],
+          languageFor(path),
           EditorView.contentAttributes.of({ "aria-label": path }),
           THEME,
           syntaxHighlighting(classHighlighter),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) setDirty(isDirty());
+            if (update.docChanged) {
+              setDirty(isDirty());
+              setEdits((n) => n + 1);
+            }
             if (!update.selectionSet && !update.docChanged) return;
             const { from, to } = update.state.selection.main;
             const { doc } = update.state;
@@ -263,6 +330,7 @@ export function Editor({ projectId, scope, path, active, focused, onDirty, onAsk
       if (view.current) view.current.setState(state);
       else view.current = new EditorView({ state, parent: host.current! });
       saved.current = { doc: state.doc, version };
+      setProposal(undefined);
       setDirty(false);
       setSelection(undefined);
       goTo(view.current, jump);
@@ -328,7 +396,9 @@ export function Editor({ projectId, scope, path, active, focused, onDirty, onAsk
       view.current?.destroy();
       view.current = saved.current = null;
     };
-  }, [projectId, scope, path, extra, changes, tr]);
+  }, [projectId, scope, path, extra, changes, look, ai, tr]);
+
+  const raw = scoped(`/api/projects/${projectId}/raw?path=${encodeURIComponent(path)}`, scope);
 
   async function ask(event: FormEvent) {
     event.preventDefault();
@@ -403,16 +473,36 @@ export function Editor({ projectId, scope, path, active, focused, onDirty, onAsk
           </Button>
         </div>
       )}
+      {proposal !== undefined && (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
+          <span className="grow"><T k="The AI changed your code. It is not saved yet." /></span>
+          <Button type="button" size="sm" onClick={() => setProposal(undefined)}><T k="Keep" /></Button>
+          <Button type="button" size="sm" variant="outline" onClick={undoProposal}><T k="Undo" /></Button>
+        </div>
+      )}
       {error && <p role="alert" className="text-destructive text-sm">{tr(error)}</p>}
-      {notice && <p className="text-muted-foreground text-sm">{notice}</p>}
+      {notice && <p className="text-muted-foreground text-sm">{tr(notice)}</p>}
+      {notice && notice !== tr("Loading…") && (
+        <div className="flex min-h-0 flex-col items-start gap-2 overflow-auto">
+          {imageType(path) && (
+            // A file from the sandbox, which the image optimizer cannot reach.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={raw} alt={path} className="max-h-[70vh] max-w-full rounded-md border object-contain" />
+          )}
+          <a href={`${raw}&download=1`} download className="text-sm underline"><T k="Download" /></a>
+        </div>
+      )}
       <div ref={host} className="min-h-0 flex-1 overflow-hidden rounded-md border empty:hidden" />
       {selection && (
-        <form onSubmit={ask} className="flex gap-2">
+        <form onSubmit={ask} className="flex flex-wrap gap-2">
           <input
-            aria-label={tr("Question about the selection")} placeholder={tr("Question (optional)")}
+            aria-label={tr("Question about the selection")} placeholder={tr("Question, or what to change")}
             value={question} onChange={(e) => setQuestion(e.target.value)}
             className="min-w-0 grow rounded-md border px-2 text-sm"
           />
+          <Button type="button" size="sm" variant="outline" disabled={editing} onClick={() => void editSelection()}>
+            {editing ? <T k={"Changing…"} /> : <T k={"Change with AI"} />}
+          </Button>
           <Button type="submit" size="sm"><T k="Ask AI about lines {from}-{to}" v={{ from: selection.from, to: selection.to }} /></Button>
         </form>
       )}

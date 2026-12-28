@@ -69,6 +69,7 @@ const SERVERS = "/usr/local/lib/plenum/ts/node_modules/.bin";
 export const LANGUAGE_SERVERS = {
   typescript: [`${SERVERS}/tsc`, "--lsp", "--stdio"],
   python: [`${SERVERS}/pyright-langserver`, "--stdio"],
+  php: ["/usr/local/lib/plenum/phpactor", "language-server"],
 };
 export type LanguageServer = keyof typeof LANGUAGE_SERVERS;
 /** Each server's processes carry their own mark, so one can be stopped without the other. */
