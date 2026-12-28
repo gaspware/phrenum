@@ -70,10 +70,26 @@ function changedLines(original: Text): Extension {
   return [field, gutter({ class: "cm-git-gutter", markers: (view) => view.state.field(field).marks })];
 }
 
+/** Each change in the diff can be undone by itself; there is nothing to accept. */
+function undoButton(type: "accept" | "reject", action: (event: MouseEvent) => void) {
+  const button = document.createElement("button");
+  if (type === "accept") {
+    button.hidden = true;
+    return button;
+  }
+  button.type = "button";
+  button.name = "reject";
+  button.textContent = browserT(msg("Undo change"));
+  button.onmousedown = action;
+  // For the keyboard.
+  button.onclick = (event) => event.detail === 0 && action(event);
+  return button;
+}
+
 /** The gutter markers, or the whole diff with removed lines shown in place. */
 export function gitExtension(committed: string, diff: boolean): Extension {
   const original = Text.of(committed.split(/\r\n|\r|\n/));
   return diff
-    ? unifiedMergeView({ original, mergeControls: false, collapseUnchanged: { margin: 3, minSize: 4 } })
+    ? unifiedMergeView({ original, mergeControls: undoButton, collapseUnchanged: { margin: 3, minSize: 4 } })
     : changedLines(original);
 }
