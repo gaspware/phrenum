@@ -1,7 +1,7 @@
 "use client";
 
 import { msg } from "@/lib/i18n";
-import { Brain, Bug, CalendarClock, ChevronDown, FileCode, Inbox, ListTree, Menu, Network, Rocket, Search, Settings, type LucideIcon } from "lucide-react";
+import { Brain, Bug, CalendarClock, ChevronDown, FileCode, Inbox, ListTree, Menu, Network, Rocket, Search, Settings, Sparkles, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -348,7 +348,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   return (
     <ForgeName value={forge}>
     <main className="flex h-dvh w-full flex-col overflow-hidden">
-      <header className="bg-card relative flex items-center gap-x-3 border-b px-3 py-2">
+      <header className="bg-card relative flex items-center gap-x-3 border-b px-3 py-2 max-lg:gap-x-2 max-lg:py-0.5 max-lg:[&>button]:min-h-9!">
         <Link className="text-muted-foreground hover:text-foreground shrink-0 text-sm" href="/" aria-label={tr("Back to projects")}>
           ←<span className="max-sm:hidden">{" "}<T k="Projects" /></span>
         </Link>
@@ -383,11 +383,11 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
         )}
         {owner && (
           <Button type="button" size="sm" aria-pressed={shown === "ship"} onClick={() => { setView("ship"); setMobile("editor"); }}>
-            <Rocket aria-hidden /><T k="Ship" />
+            <Rocket aria-hidden /><span className="max-sm:sr-only"><T k="Ship" /></span>
           </Button>
         )}
         {!terminalProject && <Button
-          type="button" size="sm" variant={vibe ? "default" : "outline"} aria-pressed={vibe} onClick={toggleVibe}
+          type="button" size="sm" variant={vibe ? "default" : "outline"} aria-pressed={vibe} onClick={toggleVibe} className="max-sm:hidden"
           title={vibe ? tr("Show files, editor, terminal and diffs again") : tr("Just chat, preview and publish")}
         >
           <T k="Vibe" />
@@ -411,6 +411,12 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
         >
           {/* Narrow phones have no room for it beside the name. */}
           <span className="flex sm:hidden"><HeaderLink href="/inbox" icon={Inbox}>{inbox}</HeaderLink></span>
+          {/* Narrow phones have no room for it in the header. */}
+          {!terminalProject && (
+            <Button type="button" size="sm" variant="ghost" className="sm:hidden" aria-pressed={vibe} onClick={() => { setMenu(false); toggleVibe(); }}>
+              <Sparkles aria-hidden />{vibe ? <T k="Turn off vibe mode" /> : <T k="Turn on vibe mode" />}
+            </Button>
+          )}
           {!vibe && <CommandPalette />}
           {!vibe && <ShortcutsHelp />}
           <HeaderLink href="/search" icon={Search}>{tr("Search all projects")}</HeaderLink>
@@ -450,7 +456,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
               else if (name === "preview") setView("preview");
               else if (name === "editor" && view === "preview") setView("editor");
             }}
-            className="aria-current:border-primary aria-current:text-foreground text-muted-foreground flex-auto border-b-2 border-transparent px-1 py-2 text-sm font-medium first-letter:uppercase"
+            className="aria-current:border-primary aria-current:text-foreground text-muted-foreground flex-auto border-b-2 border-transparent px-1 py-1 text-sm max-lg:min-h-9! font-medium first-letter:uppercase"
           >
             {name === "editor" ? tr("Work") : tr(name)}
           </button>

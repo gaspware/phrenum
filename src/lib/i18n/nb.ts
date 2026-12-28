@@ -1597,6 +1597,7 @@ export const nb: Record<string, string> = {
   "Your browser blocked the window. Allow pop-ups for Phrenum.": "Nettleseren blokkerte vinduet. Tillat sprettoppvinduer for Phrenum.",
   "Latest run": "Siste kjøring",
   "Turn on vibe mode": "Slå på vibe-modus",
+  "Turn off vibe mode": "Slå av vibe-modus",
   "Open the editor in its own window": "Åpne redigeringsvinduet i eget vindu",
   "Back to projects": "Tilbake til prosjektene",
   "This task’s branch": "Denne oppgavens gren",

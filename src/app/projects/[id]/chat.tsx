@@ -10,6 +10,7 @@ import { T, useT } from "@/lib/i18n/client";
 import { Display } from "@/components/display";
 import { Tip } from "@/components/tip";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { ASK_AI, FILES_CHANGED, OPEN_CONVERSATION, PREFILL, START_IDEA } from "@/lib/files/signals";
 import type { Message, Partial, QueuedItem, StoredEvent } from "@/lib/runs/events";
 import type { Rewound } from "@/lib/runs/rewind";
@@ -439,15 +440,9 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
     input.current?.focus();
   }
 
-  return (
-    <div className="relative flex min-h-0 flex-1 flex-col gap-2" {...attachments.drop}>
-      {attachments.dragging && (
-        <div className="bg-background/85 border-primary pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg border-2 border-dashed text-sm font-medium">
-          <T k="Drop images to attach" />
-        </div>
-      )}
-      {conversationId && (
-        <div className="text-muted-foreground flex items-center justify-end gap-3 text-xs">
+  /** Above the messages on wide screens. On a phone they scroll away with them, to leave the room to the chat. */
+  const actions = (className: string) => conversationId && (
+        <div className={cn("text-muted-foreground flex items-center justify-end gap-3 text-xs", className)}>
           {owner && <ShareButton key={conversationId} projectId={projectId} conversationId={conversationId} />}
           {!thread && !running && (
             <button type="button" className="hover:text-foreground underline" onClick={() => {
@@ -459,7 +454,16 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
           )}
           <a className="hover:text-foreground underline" href={`/api/projects/${projectId}/export?conversation=${conversationId}`}><T k="Export" /></a>
         </div>
+  );
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col gap-2" {...attachments.drop}>
+      {attachments.dragging && (
+        <div className="bg-background/85 border-primary pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg border-2 border-dashed text-sm font-medium">
+          <T k="Drop images to attach" />
+        </div>
       )}
+      {actions("max-lg:hidden")}
       {thread && (
         <ThreadHeader
           thread={thread} onBack={() => setOpenThread(undefined)}
@@ -477,6 +481,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
           if (earlier && el.scrollTop < 40) setAll(true);
         }}
       >
+        {conversationId && <li className="lg:hidden">{actions("")}</li>}
         {!conversationId && (
           <li className="space-y-2 text-sm">
             <p className="font-semibold"><T k="What should Phrenum do?" /></p>
@@ -691,7 +696,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
               if (e.shiftKey && running) void submit("next");
               else e.currentTarget.form?.requestSubmit();
             }}
-            className="block w-full resize-none border-0 bg-transparent! p-2 text-sm shadow-none! outline-none"
+            className="block w-full resize-none border-0 bg-transparent! p-2 text-sm shadow-none! outline-none max-lg:field-sizing-content max-lg:max-h-40 max-lg:min-h-10"
           />
         </div>
         <MentionButton onClick={mentions.start} />
