@@ -2,7 +2,7 @@
 
 import { Lightbulb, Square } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { msg } from "@/lib/i18n";
@@ -101,7 +101,10 @@ function ShareButton({ projectId, conversationId }: { projectId: string; convers
 export function Chat({ owner, projectId, conversationId, scope, onStarted, hasModels, models, planTarget, onPlanChange, onShowPlan, onShowChanges, files, onOpenFile }: Props) {
   const tr = useT();
   const [events, setEvents] = useState<StoredEvent[]>([]);
-  const [partial, setPartial] = useState<Partial>(null);
+  const [stream] = useState(createStream);
+  /** Whether older turns were left out, and whether they have been asked for. */
+  const [earlier, setEarlier] = useState(false);
+  const [all, setAll] = useState(false);
   const [queued, setQueued] = useState<QueuedItem[]>([]);
   // Kept in the browser, so leaving the page does not lose a half-written message.
   const draftKey = `plenum:draft:${projectId}:${conversationId ?? "new"}`;
@@ -140,7 +143,11 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
 
   useEffect(() => {
     if (!conversationId) return;
-    const source = new EventSource(`/api/projects/${projectId}/events?conversation=${conversationId}`);
+    const source = new EventSource(
+      `/api/projects/${projectId}/events?conversation=${conversationId}${all ? "&all=1" : ""}`,
+    );
+    // Asking for the older turns replays the chat, which raises no notice again.
+    if (all) live.current = false;
     // The browser reconnects by itself.
     source.onerror = () => setOffline(true);
     source.onopen = () => setOffline(false);
@@ -148,18 +155,27 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
       const message = JSON.parse(data) as Message;
       if ("queue" in message) {
         setQueued(message.queue);
+      } else if ("earlier" in message) {
+        setEarlier(message.earlier);
+      } else if ("more" in message) {
+        stream.add(message.more);
       } else if ("partial" in message) {
         // The server sends the streamed text only after the stored events.
         live.current = true;
-        setPartial(message.partial);
+        stream.set(message.partial);
       } else {
         const { event } = message;
         if (live.current && event.type === "status") setNotice(event.status === "running" ? "" : tr(ENDED[event.status]));
-        setEvents((all) => (all.some((e) => e.id === event.id) ? all : [...all, event]));
+        setEvents((list) => {
+          // In order but for the older turns, which arrive after the newer ones are shown.
+          if (!list.length || list.at(-1)!.id < event.id) return [...list, event];
+          if (list.some((e) => e.id === event.id)) return list;
+          return [...list, event].sort((a, b) => a.id - b.id);
+        });
       }
     };
     return () => source.close();
-  }, [projectId, conversationId, tr]);
+  }, [projectId, conversationId, tr, all, stream]);
 
   // The file browser reloads after anything that may have changed files.
   const changed = events.findLast((e) => e.type === "tool_result" || e.type === "status" || e.type === "undo")?.id;
@@ -182,7 +198,11 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
 
   useEffect(() => {
     if (follow.current) list.current?.scrollTo(0, list.current.scrollHeight);
-  }, [events, partial]);
+  }, [events]);
+
+  const followStream = useCallback(() => {
+    if (follow.current) list.current?.scrollTo(0, list.current.scrollHeight);
+  }, []);
 
   const stop = () => void fetch(scoped(`/api/projects/${projectId}/stop`, conversationId ?? ""), { method: "POST" });
   useShortcut("stop", () => running && stop());
@@ -421,7 +441,10 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
         <div className="text-muted-foreground flex items-center justify-end gap-3 text-xs">
           {owner && <ShareButton key={conversationId} projectId={projectId} conversationId={conversationId} />}
           {!thread && !running && (
-            <button type="button" className="hover:text-foreground underline" onClick={() => setReplay(replaying ? null : 1)}>
+            <button type="button" className="hover:text-foreground underline" onClick={() => {
+              if (earlier) setAll(true);
+              setReplay(replaying ? null : 1);
+            }}>
               {replaying ? <T k={"Close replay"} /> : <T k={"Replay"} />}
             </button>
           )}
@@ -442,6 +465,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
         onScroll={({ currentTarget: el }) => {
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
           setAway(!follow.current);
+          if (earlier && el.scrollTop < 40) setAll(true);
         }}
       >
         {!conversationId && (
@@ -462,6 +486,19 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
                 {tr(example)}
               </Button>
             ))}
+          </li>
+        )}
+        {earlier && !all && (
+          <li className="text-center">
+            <Button
+              type="button" size="sm" variant="ghost" className="text-muted-foreground h-6 px-2 text-xs"
+              onClick={() => {
+                follow.current = false;
+                setAll(true);
+              }}
+            >
+              <T k="Show earlier messages" />
+            </Button>
           </li>
         )}
         {shown.map((e, i) => {
@@ -544,12 +581,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
             </Button>
           </li>
         )}
-        {partial && !thread && (
-          <li className="text-sm">
-            <Who agent={partial.agent} model={partial.model} />
-            <MessageText text={partial.text} />
-          </li>
-        )}
+        {!thread && <Streaming stream={stream} onGrow={followStream} />}
         {running && <Working />}
       </ol>
       {replaying && (
@@ -703,6 +735,37 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
 const Who = ({ agent, model }: { agent: string; model: string }) => (
   <p className="text-muted-foreground mb-1 text-xs"><span className="text-foreground font-medium">{agent}</span> · {model}</p>
 );
+
+/** The message being streamed, outside React state so that only it is drawn again as it grows. */
+function createStream() {
+  let value: Partial = null;
+  const listeners = new Set<() => void>();
+  const set = (next: Partial) => {
+    value = next;
+    for (const listener of listeners) listener();
+  };
+  return {
+    get: () => value,
+    set,
+    add: (text: string) => value && set({ ...value, text: value.text + text }),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+function Streaming({ stream, onGrow }: { stream: ReturnType<typeof createStream>; onGrow: () => void }) {
+  const partial = useSyncExternalStore(stream.subscribe, stream.get, () => null);
+  useEffect(onGrow, [partial, onGrow]);
+  if (!partial) return null;
+  return (
+    <li className="text-sm">
+      <Who agent={partial.agent} model={partial.model} />
+      <MessageText text={partial.text} />
+    </li>
+  );
+}
 
 const Steered = () => <p className="text-muted-foreground mb-1 text-xs"><T k="Added during the run" /></p>;
 

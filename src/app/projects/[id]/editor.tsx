@@ -18,7 +18,8 @@ import { scoped } from "@/lib/ui/scope";
 
 import { suggestions, type Ask } from "./editor-ai";
 import { languageFor } from "./editor-languages";
-import { appearance, indentation, useEditorSettings } from "./editor-settings";
+import { appearance, indentation } from "./editor-extensions";
+import { useEditorSettings } from "./editor-settings";
 import { gitExtension } from "./git-marks";
 import { Intelligence, SUPPORTED } from "./intelligence";
 import type { Place } from "./search";

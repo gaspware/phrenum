@@ -14,7 +14,7 @@ import { saveAgentSlot } from "@/lib/agents/slots";
 
 import { branchConversation } from "./branch";
 import { RunActiveError, startRun, stopRun } from "./engine";
-import { subscribe, type Message } from "./events";
+import { emit, RECENT_TURNS, setPartial, subscribe, type Message } from "./events";
 import { connectRelay, setRelayModels } from "@/lib/local/relay";
 
 import { appendHistory, COMPACT_AT_CHARS, loadHistory } from "./history";
@@ -223,6 +223,25 @@ describe("runs", () => {
     (await subscribe(db, run.conversationId, 0, (m) => seen.push(m)))();
     expect(seen.filter((m) => "event" in m && m.event.type === "user")).toHaveLength(2);
     expect(JSON.stringify(seen)).not.toContain('"history"');
+
+    // A long chat opens with its latest turns only.
+    for (let i = 0; i < RECENT_TURNS; i++) await emit(db, run.conversationId, { type: "user", text: `turn ${i}` });
+    const recent: Message[] = [];
+    (await subscribe(db, run.conversationId, 0, (m) => recent.push(m), { recent: true }))();
+    expect(recent[0]).toEqual({ earlier: true });
+    expect(recent.filter((m) => "event" in m)).toHaveLength(RECENT_TURNS);
+
+    // Streamed text is sent once, then only what was added.
+    const streamed: Message[] = [];
+    const stop = await subscribe(db, run.conversationId, 0, (m) => streamed.push(m));
+    streamed.length = 0;
+    const speaker = { agent: "Builder", slot: "builder" as const, model: "m" };
+    setPartial(run.conversationId, { ...speaker, text: "one" });
+    setPartial(run.conversationId, { ...speaker, text: "one two" });
+    await new Promise((done) => setTimeout(done, 150));
+    setPartial(run.conversationId, null);
+    stop();
+    expect(streamed).toEqual([{ partial: { ...speaker, text: "one" } }, { more: " two" }, { partial: null }]);
   });
 
   it("gives the reviewer the project's test command", async () => {

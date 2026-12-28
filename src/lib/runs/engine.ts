@@ -25,6 +25,9 @@ import { ChangesError } from "@/lib/changes";
 import { checkDone, NotDoneError, type Verdict } from "@/lib/done/check";
 import { comparePages } from "@/lib/done/compare";
 import { anyRule, describeRules, RETRIES, type DoneRules } from "@/lib/done/rules";
+import { getCredential } from "@/lib/agents/keys";
+import { getAgentSlots } from "@/lib/agents/slots";
+import { isLocalProvider } from "@/lib/local/shared";
 import { LocalUnavailableError } from "@/lib/local/relay";
 import { openMcp } from "@/lib/mcp";
 import { openPlugins, uniqueByName } from "@/lib/plugins";
@@ -50,7 +53,7 @@ import { Sandboxes } from "@/sandbox";
 import { RunnerError, runnerOf } from "@/sandbox/placement";
 import { membersMayRun } from "@/lib/projects/sharing";
 import { connected } from "@/lib/runners/hub";
-import { sandboxConfig } from "@/sandbox/config";
+import { taskLimit } from "@/sandbox/memory";
 import { markBusy } from "@/sandbox/limit";
 
 import { newTeam, runLead, type RunContext } from "./agent";
@@ -128,7 +131,7 @@ function claim(
   return held;
 }
 
-export const atCapacity = () => [...active.values()].filter((c) => c.run).length >= sandboxConfig().maxRunning;
+export const atCapacity = () => [...active.values()].filter((c) => c.run).length >= taskLimit();
 
 const runningOf = (ownerId: string) => [...active.values()].filter((c) => c.run && c.ownerId === ownerId).length;
 
@@ -321,8 +324,15 @@ async function execute(context: RunContext, message: string, { after, quiet, clo
         context.steps = { count: 0 };
       }
     }
+    // Summarizing needs no strong model: the scout's does it, and the orchestrator's if that one fails.
+    const slots = await getAgentSlots(db, projectId, userId);
+    const [lead, scout] = ["orchestrator", "scout"].map((slot) => slots.find((s) => s.slot === slot)!);
+    const cheaper = !context.model && !isLocalProvider(scout.provider) && await getCredential(db, userId, scout.provider);
+    const target = ({ provider, model, effort, fast }: typeof lead) => ({ provider, model, effort, fast });
     const summarizer = { projectId, userId, runId, slot: "orchestrator" as const, abortSignal: signal, onWait: waitNotice(context),
-      target: context.model, pinned: Boolean(context.model),
+      target: context.model ?? (cheaper ? target(scout) : undefined),
+      fallback: cheaper ? target(lead) : undefined,
+      pinned: Boolean(context.model),
     };
     if (await compactHistory(db, conversationId, summarizer, context.client)) {
       await emit(db, conversationId, { type: "notice", text: "Older messages were summarized to save tokens." });
