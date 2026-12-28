@@ -8,3 +8,5 @@ export const OPEN_CONVERSATION = "plenum:open-conversation";
 export const PREFILL = "plenum:prefill";
 /** `detail` is a description of an app, to start in the design tab. */
 export const START_IDEA = "plenum:start-idea";
+/** Shows the pull request form. */
+export const OPEN_SHIP = "plenum:open-ship";

@@ -11,8 +11,8 @@ import type { Db } from "@/db";
 import * as schema from "@/db/schema";
 
 import { ChangesError, commitChanges, type ChangesSandbox } from "./changes";
-import type { PublishClient, PullRequest } from "./github-app";
-import { branchStatus, openPullRequest, pushBranch, startFresh, updateBranch, type PublishDeps } from "./publish";
+import type { BranchClient, PublishClient, PullRequest } from "./github-app";
+import { branchStatus, moveWork, openPullRequest, pullBranch, pushBranch, separateBranch, startFresh, updateBranch, type PublishDeps } from "./publish";
 import type { GitCommand } from "@/sandbox/clone";
 
 vi.mock("@/lib/auth/tokens", () => ({ getUserToken: async () => "user-token" }));
@@ -40,7 +40,7 @@ const sandbox: ChangesSandbox = {
   exec: async (_, [command, ...args], options) => spawn(command, args, options?.stdin),
 };
 
-const app: PublishClient = {
+const app: PublishClient & BranchClient = {
   listRepositories: async () => [{ id: 1, installationId: 2, fullName: "ada/app", defaultBranch, private: false, pushedAt: null }],
   createCloneToken: async () => "read-token",
   createPushToken: async () => "write-token",
@@ -51,6 +51,7 @@ const app: PublishClient = {
     return out.stdout.trim() || null;
   },
   deleteBranch: async () => void git(remote, "branch", "-D", project.workingBranch),
+  listBranches: async () => ["main", "plenum/x"],
   createPullRequest: vi.fn(async () => "https://github.com/ada/app/pull/1"),
 };
 
@@ -153,12 +154,70 @@ describe("publish", () => {
   it("starts fresh after a merge, removing the merged branch", async () => {
     commit(work, "b.txt", "two\n");
     await pushBranch(deps, project);
-    await expect(startFresh(deps, project)).rejects.toThrow("not merged");
+    await expect(startFresh(deps, project, author)).rejects.toThrow("not merged");
     advanceBase("b.txt", "two\n");
     pull = { url: "u", number: 1, state: "merged", draft: false, sha: git(work, "rev-parse", "HEAD") };
-    await startFresh(deps, project);
+    await startFresh(deps, project, author);
     expect(git(work, "rev-parse", "HEAD")).toBe(git(remote, "rev-parse", "main"));
     expect(git(remote, "branch", "--list", project.workingBranch)).toBe("");
+  });
+
+  it("starts fresh with new commits and uncommitted changes after a squash merge", async () => {
+    commit(work, "b.txt", "two\n");
+    await pushBranch(deps, project);
+    pull = { url: "u", number: 1, state: "merged", draft: false, sha: git(work, "rev-parse", "HEAD") };
+    advanceBase("other.txt", "x\n");
+    advanceBase("b.txt", "two\n");
+    commit(work, "c.txt", "three\n");
+    writeFileSync(path.join(work, "a.txt"), "edited\n");
+    expect(await branchStatus(deps, project)).toMatchObject({ stale: true });
+    await startFresh(deps, project, author);
+    expect(await branchStatus(deps, project)).toMatchObject({
+      stale: false, ahead: 1, behind: 0, commits: [{ subject: "c.txt" }], files: [{ path: "a.txt" }],
+    });
+  });
+
+  it("gets the commits someone else pushed to the branch", async () => {
+    commit(work, "b.txt", "two\n");
+    await pushBranch(deps, project);
+    git(upstream, "fetch", "--quiet", "origin");
+    git(upstream, "switch", "--quiet", "-c", project.workingBranch, `origin/${project.workingBranch}`);
+    commit(upstream, "theirs.txt", "hi\n");
+    git(upstream, "push", "--quiet", "origin", project.workingBranch);
+    writeFileSync(path.join(work, "a.txt"), "edited\n");
+    expect(await pullBranch(deps, project, author)).toEqual({ conflicts: false });
+    expect(await branchStatus(deps, project)).toMatchObject({ diverged: false, files: [{ path: "a.txt" }] });
+    expect(existsSync(path.join(work, "theirs.txt"))).toBe(true);
+  });
+
+  it("moves uncommitted changes to a branch of their own", async () => {
+    commit(work, "b.txt", "two\n");
+    await pushBranch(deps, project);
+    writeFileSync(path.join(work, "a.txt"), "edited\n");
+    expect(await separateBranch(deps, project)).toEqual({ branch: "plenum/x-2" });
+    expect(git(work, "branch", "--show-current")).toBe("plenum/x-2");
+    expect(git(work, "rev-parse", "HEAD")).toBe(git(remote, "rev-parse", "main"));
+    expect(readFileSync(path.join(work, "a.txt"), "utf8")).toBe("edited\n");
+    expect(existsSync(path.join(work, "b.txt"))).toBe(false);
+  });
+
+  it("moves commits made on main to the task's branch, keeping them", async () => {
+    git(work, "switch", "--quiet", "main");
+    commit(work, "b.txt", "two\n");
+    writeFileSync(path.join(work, "a.txt"), "edited\n");
+    expect(await branchStatus(deps, project)).toMatchObject({ elsewhere: "main" });
+    expect(await moveWork(deps, project)).toEqual({ branch: "plenum/x" });
+    expect(await branchStatus(deps, project)).toMatchObject({ ahead: 1, files: [{ path: "a.txt" }] });
+  });
+
+  it("makes a new branch when the task's branch holds other work, keeping uncommitted changes", async () => {
+    commit(work, "own.txt", "x\n");
+    git(work, "switch", "--quiet", "main");
+    commit(work, "b.txt", "two\n");
+    writeFileSync(path.join(work, "b.txt"), "dirty\n");
+    expect(await moveWork(deps, project)).toEqual({ branch: "plenum/00000000" });
+    expect(readFileSync(path.join(work, "b.txt"), "utf8")).toBe("dirty\n");
+    expect(git(work, "log", "-1", "--format=%s")).toBe("b.txt");
   });
 
   it("keeps conflict markers when they are to be resolved", async () => {

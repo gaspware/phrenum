@@ -38,6 +38,7 @@ import { RecordBug } from "./record-bug";
 import { StartMode } from "./start-mode";
 import { Talk } from "./talk";
 import { VoiceButton } from "./voice";
+import { QuickPull } from "./quick-pull";
 import { RunChanges, useUndo } from "./run-changes";
 import { ThreadHeader, threadOf, threadsOf, ThreadRow, type ThreadRequest } from "./threads";
 import { RuleSuggestion } from "./rule-suggestion";
@@ -617,6 +618,9 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
         >
           <T k="Jump to latest" />
         </Button>
+      )}
+      {owner && !thread && !running && !replaying && events.some((e) => e.type === "changes") && (
+        <QuickPull projectId={projectId} scope={scope} version={events.filter((e) => e.type === "changes").length} />
       )}
       {offline && <p role="status" className="text-muted-foreground text-sm"><T k="Connection lost. Reconnecting…" /></p>}
       {running && <AlertPrompt />}

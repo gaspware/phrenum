@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Easier pull requests**: open one straight from the chat, pick the branch it goes into, start a second one while another is open, and keep working after a merge without a manual “Start fresh”. When someone else has pushed to your branch, you can get their commits.
 - **Faster chats**: a chat opens with its 10 latest messages (the older ones on request), streamed replies no longer resend themselves, and the code editor loads when a file is opened.
 - **Fewer tokens**: the scout’s model summarizes long chats, and old file writes are no longer resent.
 - **Memory**: sandboxes and terminal agents together stay within the server’s RAM (`SANDBOX_TOTAL_MEMORY_MB`).

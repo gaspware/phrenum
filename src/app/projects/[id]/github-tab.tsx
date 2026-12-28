@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { OPEN_SHIP } from "@/lib/files/signals";
 import { msg } from "@/lib/i18n";
-import { useT } from "@/lib/i18n/client";
+import { T, useT } from "@/lib/i18n/client";
 import { scoped } from "@/lib/ui/scope";
 import { cn } from "@/lib/utils";
 
@@ -56,7 +58,12 @@ export function GitHubTab({ projectId, scope, active }: { projectId: string; sco
       </nav>
       {active && (
         <div className="mx-auto w-full max-w-3xl">
-          {section === "Pull requests" && <Pulls projectId={projectId} scope={scope} />}
+          {section === "Pull requests" && (
+            <div className="space-y-2">
+              <Button type="button" size="sm" onClick={() => window.dispatchEvent(new Event(OPEN_SHIP))}><T k="New pull request" /></Button>
+              <Pulls projectId={projectId} scope={scope} />
+            </div>
+          )}
           {section === "Security" && <Alerts projectId={projectId} scope={scope} />}
           {section === "Issues" && <Issues projectId={projectId} scope={scope} />}
           {section === "Checks & branches" && <ChecksAndBranches projectId={projectId} scope={scope} />}

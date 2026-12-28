@@ -10,7 +10,7 @@ import { T, useT } from "@/lib/i18n/client";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { onAlertClick } from "@/lib/alerts/browser";
-import { ASK_AI, OPEN_CONVERSATION, PREFILL, START_IDEA } from "@/lib/files/signals";
+import { ASK_AI, OPEN_CONVERSATION, OPEN_SHIP, PREFILL, START_IDEA } from "@/lib/files/signals";
 import { linkWindows } from "@/lib/files/window-link";
 import type { Task } from "@/lib/tasks";
 import { remember } from "@/lib/ui/lists";
@@ -257,6 +257,15 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
     window.addEventListener(OPEN_CONVERSATION, show);
     return () => window.removeEventListener(OPEN_CONVERSATION, show);
   });
+
+  useEffect(() => {
+    const show = () => {
+      setView("ship");
+      setMobile("editor");
+    };
+    window.addEventListener(OPEN_SHIP, show);
+    return () => window.removeEventListener(OPEN_SHIP, show);
+  }, []);
 
   // Text written for the agent from another tab lands in the message box, so show it.
   useEffect(() => {
