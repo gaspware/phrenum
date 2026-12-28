@@ -23,6 +23,24 @@ installs the [host firewall](../README.md#host-firewall-required) and starts the
 
 The rest of this page installs by hand.
 
+## Windows 11, this computer only
+
+In PowerShell run as administrator, signed in as the account that will use Plenum:
+
+```powershell
+irm https://raw.githubusercontent.com/gaspware/plenum/main/install.ps1 | iex
+```
+
+It installs WSL (restart, then run the line again), an Ubuntu distribution named `Plenum` with Docker Engine,
+and Plenum at `http://app.plenum.localhost:3000`, reachable from this computer only. Sign up there with an email
+account and the setup code. Virtualization must be on; 16 GB of RAM is advised, as WSL gets half of it by default.
+
+- A scheduled task, `Plenum`, keeps WSL running while you are signed in.
+- Containers use the DNS servers 1.1.1.1 and 8.8.8.8 (`/etc/docker/daemon.json` in the distribution).
+- GitHub cannot reach this computer, so webhooks, and with them autopilot and mentions, do not work.
+- **Upgrade:** run the same line again. **Settings:** `/opt/plenum/.env`, opened with `wsl -d Plenum -u root`.
+- **Remove, with all data:** `wsl --unregister Plenum; Unregister-ScheduledTask Plenum`.
+
 ## You need
 
 - A server with Docker and Compose. 8 GB of RAM runs the default three sandboxes of 2 GB each only just; lower `SANDBOX_MAX_RUNNING` on less.

@@ -10,6 +10,12 @@ To install on a Linux server with a domain pointing to it:
 curl -fsSL https://raw.githubusercontent.com/gaspware/plenum/main/install.sh | sudo sh
 ```
 
+To try it on a Windows 11 computer, for that computer only, run this in PowerShell as administrator (see [Windows](docs/install.md#windows-11-this-computer-only)):
+
+```powershell
+irm https://raw.githubusercontent.com/gaspware/plenum/main/install.ps1 | iex
+```
+
 To upgrade, roll back or install by hand, see [docs/install.md](docs/install.md). Changes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Android apps
