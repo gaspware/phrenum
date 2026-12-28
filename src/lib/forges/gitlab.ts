@@ -93,7 +93,7 @@ export function gitlabApp(supply: () => Promise<string>): ForgeApp {
     async findPullRequest(token, repository, branch): Promise<PullRequest | null> {
       const [pull] = await branchPulls(token, repository, branch);
       return pull ? {
-        url: pull.web_url, number: pull.iid, state: state(pull.state), draft: Boolean(pull.draft), sha: pull.sha,
+        url: pull.web_url, base: pull.target_branch, number: pull.iid, state: state(pull.state), draft: Boolean(pull.draft), sha: pull.sha,
       } : null;
     },
     async createPullRequest(token, repository, { head, base, title, body }) {

@@ -27,7 +27,7 @@ export class ProjectError extends Error {
   }
 }
 
-const BRANCH = /^(?!-)(?!.*\.\.)[^\s~^:?*[\\\x00-\x1f\x7f]{1,250}$/;
+export const BRANCH = /^(?!-)(?!.*\.\.)[^\s~^:?*[\\\x00-\x1f\x7f]{1,250}$/;
 
 export async function listRepositories(
   { db, github, app }: { db: Db; github: GitHubClient; app: GitHubAppClient },

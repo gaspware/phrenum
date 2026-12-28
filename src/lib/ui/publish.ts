@@ -9,6 +9,8 @@ export type Status = {
   diverged: boolean;
   files: { path: string; status: string; from?: string }[];
   merging: boolean;
+  /** The branch still carries commits of a merged pull request. */
+  stale?: boolean;
   commits: { sha: string; subject: string; date: string; pushed: boolean }[];
   baseBranch: string;
   branch: string;
@@ -23,7 +25,7 @@ export type NextStep = {
   step: number;
   headline: string;
   detail: string;
-  action: "ship" | "push" | "open" | "view" | "merge" | "fresh" | "finish" | null;
+  action: "ship" | "push" | "open" | "pull" | "view" | "merge" | "fresh" | "finish" | null;
   label: string;
 };
 
@@ -44,7 +46,7 @@ export function nextStep(status: Status, pull?: OpenPull): NextStep {
   }
   if (diverged) {
     return next(1, "GitHub has commits this task does not have",
-      "Someone else pushed to this branch. Start a new task to work from it, so nothing is overwritten.", null);
+      "Someone else pushed to this branch. Get their commits, then push.", "pull", "Get their commits");
   }
   if (files.length) {
     return next(0, `${count(files.length, "file")} changed`,

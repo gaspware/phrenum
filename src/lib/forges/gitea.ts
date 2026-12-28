@@ -77,7 +77,7 @@ export function giteaApp(supply: () => Promise<string>): ForgeApp {
     async findPullRequest(token, repository, branch): Promise<PullRequest | null> {
       const [pull] = await branchPulls(token, repository, branch);
       return pull ? {
-        url: pull.html_url, number: pull.number, state: pull.merged ? "merged" : pull.state,
+        url: pull.html_url, base: pull.base?.ref, number: pull.number, state: pull.merged ? "merged" : pull.state,
         draft: pullSummary(pull).draft, sha: pull.head.sha,
       } : null;
     },

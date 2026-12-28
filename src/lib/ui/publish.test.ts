@@ -29,7 +29,7 @@ describe("nextStep", () => {
     expect(actions({ ahead: 1, pushed: true, pullRequest: open })).toBe("view");
     expect(actions({ pushed: true, pullRequest: { ...open, state: "merged" } })).toBe("fresh");
     expect(actions({ ahead: 1, pushed: true, pullRequest: { ...open, state: "merged", sha: "old" } })).toBe("open");
-    expect(actions({ diverged: true, ahead: 1 })).toBeNull();
+    expect(actions({ diverged: true, ahead: 1 })).toBe("pull");
     expect(actions({ merging: true, files: [{ path: "a", status: "conflict" }] })).toBe("finish");
   });
 });

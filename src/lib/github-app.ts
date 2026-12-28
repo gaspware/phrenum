@@ -71,6 +71,8 @@ export interface PublishClient extends GitHubAppClient {
 
 export type PullRequest = {
   url: string;
+  /** The branch it merges into. */
+  base?: string;
   number: number;
   state: "open" | "merged" | "closed";
   draft: boolean;
@@ -356,6 +358,7 @@ export const githubApp: PublishClient & CiClient & IssueClient & BranchClient & 
     const [pull] = await api(`/repos/${repository}/pulls?state=all&sort=created&direction=desc&head=${head}`, userToken);
     return pull ? {
       url: pull.html_url,
+      base: pull.base?.ref,
       number: pull.number,
       state: pull.merged_at ? "merged" : pull.state,
       draft: Boolean(pull.draft),

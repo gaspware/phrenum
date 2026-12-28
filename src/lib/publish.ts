@@ -2,11 +2,11 @@
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 
 import type { Db } from "@/db";
-import { agentCommits } from "@/db/schema";
+import { agentCommits, projects, workspaces } from "@/db/schema";
 import { deleteUserTokens, getUserToken, ReauthRequiredError } from "@/lib/auth/tokens";
 import { asAuthor, changedFiles, ChangesError, DIFF_SCRIPT, GIT, isMerging, onWorkingBranch, run, type Author, type ChangesSandbox } from "@/lib/changes";
 import { GitHubAuthError, type GitHubClient } from "@/lib/github";
-import { GitHubRequestError, type IssueClient, type PublishClient, type Repository } from "@/lib/github-app";
+import { GitHubRequestError, type BranchClient, type IssueClient, type PublishClient, type Repository } from "@/lib/github-app";
 import { listRepositories } from "@/lib/projects/create";
 import { cloneUrl, isOtherForge } from "@/lib/forges/config";
 import { withForge } from "@/lib/forges";
@@ -91,14 +91,20 @@ export type BranchCommit = { sha: string; subject: string; date: string; pushed:
 const succeeds = async (deps: PublishDeps, project: Project, ...args: string[]) =>
   (await deps.sandbox.exec(project.workspace ?? project.id, [...GIT, ...args])).exitCode === 0;
 
+const isAncestor = (deps: PublishDeps, project: Project, commit: string, of: string) =>
+  succeeds(deps, project, "merge-base", "--is-ancestor", commit, of);
+
 /** Where the work is: in files, in commits, on GitHub. `fetch` false skips asking for a newer base branch. */
-export function branchStatus(deps: PublishDeps, project: Project, fetch = true) {
+export function branchStatus(deps: PublishDeps, project: Project, fetch = true, target?: string) {
+  if (target) project = { ...project, baseBranch: target };
   const { app } = withForge(deps, project.forge, project.userId);
   return onGitHub(deps, project, async (repository, userToken) => {
     const [pullRequest, remote] = await Promise.all([
       app.findPullRequest(userToken, project.repository, project.workingBranch),
       app.branchHead(userToken, project.repository, project.workingBranch),
     ]);
+    // An open pull request says where the work is going.
+    if (!target && pullRequest?.state === "open" && pullRequest.base) project = { ...project, baseBranch: pullRequest.base };
     const local = await onWorkingBranch(deps.sandbox, project, async () => {
       const id = project.workspace ?? project.id;
       if (fetch || !(await succeeds(deps, project, "rev-parse", "--quiet", "--verify", baseRef(project)))) {
@@ -118,8 +124,12 @@ export function branchStatus(deps: PublishDeps, project: Project, fetch = true) 
         const [sha, date, ...subject] = line.split("\t");
         return { sha: sha.slice(0, 7), date, subject: subject.join("\t"), pushed: !unpushed.has(sha) };
       });
+      const merged = pullRequest?.state === "merged" ? pullRequest.sha : undefined;
       return {
         head,
+        /** The branch still carries commits of a pull request that was merged by squashing or rebasing. */
+        stale: merged !== undefined && (await isAncestor(deps, project, merged, "HEAD")) &&
+          !(await isAncestor(deps, project, merged, baseRef(project))),
         ahead: await count(`${baseRef(project)}..HEAD`),
         behind: await count(`HEAD..${baseRef(project)}`),
         unpushed: unpushed.size,
@@ -163,9 +173,10 @@ export function describeWork(deps: PublishDeps, project: Project) {
 
 /**
  * After a merge: moves the working branch to the latest base branch, and removes the merged branch on
- * GitHub so that the next push is not refused. Nothing that is not merged is lost.
+ * GitHub so that the next push is not refused. Uncommitted changes and commits made since the merge
+ * come along; when they do not fit, nothing changes.
  */
-export function startFresh(deps: PublishDeps, project: Project) {
+export function startFresh(deps: PublishDeps, project: Project, author: Author) {
   const { app } = withForge(deps, project.forge, project.userId);
   return onGitHub(deps, project, async (repository, userToken) => {
     if (project.workingBranch === repository.defaultBranch || project.workingBranch === project.baseBranch) {
@@ -177,19 +188,64 @@ export function startFresh(deps: PublishDeps, project: Project) {
     ]);
     if (pullRequest?.state !== "merged") throw new ChangesError(msg("The pull request is not merged."));
     await onWorkingBranch(deps.sandbox, project, async () => {
-      if (await output(deps, project, "status", "--porcelain")) {
-        throw new ChangesError(msg("Commit or discard your changes first."));
-      }
-      if ((await output(deps, project, "rev-parse", "HEAD")) !== pullRequest.sha) {
-        throw new ChangesError(msg("The branch has commits that were not merged. Push them and open a new pull request."));
+      if (!(await isAncestor(deps, project, pullRequest.sha, "HEAD"))) {
+        throw new ChangesError(msg("The merged pull request has commits this task does not have."));
       }
       await fetchBase(deps, project, repository);
-      await output(deps, project, "reset", "--quiet", "--hard", baseRef(project));
+      const since = (await output(deps, project, "rev-parse", "HEAD")) !== pullRequest.sha;
+      const moved = await deps.sandbox.exec(project.workspace ?? project.id, since
+        ? [...asAuthor(author), ...GIT, "rebase", "--quiet", "--autostash", "--onto", baseRef(project), pullRequest.sha]
+        : [...GIT, "reset", "--quiet", "--keep", baseRef(project)]);
+      if (moved.exitCode !== 0) {
+        if (since) await deps.sandbox.exec(project.workspace ?? project.id, [...GIT, "rebase", "--abort"]);
+        throw new ChangesError(msg(`Your new changes touch what has since changed on ${project.baseBranch}, so nothing was moved. Ask an agent to move them over.`));
+      }
     });
     // Left alone when someone added to it after the merge.
     if (remote === pullRequest.sha) await app.deleteBranch(userToken, project.repository, project.workingBranch);
     if (!project.extra) await deps.db.update(agentCommits).set({ pullRequest: null })
       .where(and(eq(agentCommits.projectId, project.id), eq(agentCommits.branch, project.workingBranch)));
+  });
+}
+
+/** Merges what others pushed to the working branch. */
+export function pullBranch(deps: PublishDeps, project: Project, author: Author) {
+  return updateBranch(deps, { ...project, baseBranch: project.workingBranch }, author, true);
+}
+
+/**
+ * Moves the uncommitted changes to a new branch from the base, so they get a pull request of their
+ * own. The old branch and its pull request stay as they are.
+ */
+export function separateBranch(deps: PublishDeps, project: Project) {
+  const { app } = withForge(deps, project.forge, project.userId);
+  return onGitHub(deps, project, async (repository, userToken) => {
+    const taken = new Set(await (app as PublishClient & BranchClient).listBranches(userToken, project.repository));
+    const stem = project.workingBranch.replace(/-\d{1,3}$/, "");
+    return onWorkingBranch(deps.sandbox, project, async () => {
+      const id = project.workspace ?? project.id;
+      if (!(await output(deps, project, "status", "--porcelain"))) {
+        throw new ChangesError(msg("There are no uncommitted changes to move."));
+      }
+      await fetchBase(deps, project, repository);
+      let branch = "";
+      for (let n = 2; !branch; n++) {
+        const name = `${stem}-${n}`;
+        if (!taken.has(name) && !(await succeeds(deps, project, "rev-parse", "--quiet", "--verify", `refs/heads/${name}`))) {
+          branch = name;
+        }
+      }
+      const moved = await deps.sandbox.exec(id, [...GIT, "switch", "--quiet", "--no-track", "-c", branch, baseRef(project)]);
+      if (moved.exitCode !== 0) {
+        throw new ChangesError(msg(`These changes build on commits that are not in ${project.baseBranch}, so they cannot be separated.`));
+      }
+      if (id === project.id) {
+        await deps.db.update(projects).set({ workingBranch: branch }).where(eq(projects.id, project.id));
+      } else {
+        await deps.db.update(workspaces).set({ branch }).where(eq(workspaces.id, id));
+      }
+      return { branch };
+    });
   });
 }
 
