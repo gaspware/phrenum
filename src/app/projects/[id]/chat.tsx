@@ -39,7 +39,7 @@ import { StartMode } from "./start-mode";
 import { Talk } from "./talk";
 import { VoiceButton } from "./voice";
 import { RunChanges, useUndo } from "./run-changes";
-import { ThreadHeader, threadOf, threadsOf, ThreadRow } from "./threads";
+import { ThreadHeader, threadOf, threadsOf, ThreadRow, type ThreadRequest } from "./threads";
 import { RuleSuggestion } from "./rule-suggestion";
 
 const ENDED = { done: msg("Run finished."), failed: msg("Run failed."), stopped: msg("Run stopped.") };
@@ -65,6 +65,7 @@ type Props = {
   /** `provider/model`, for comparing two. */
   models: string[];
   /** Where the editor area's Plan tab wants the plan. */
+  threadRequest?: ThreadRequest;
   planTarget: HTMLElement | null;
   onPlanChange: (open: boolean) => void;
   onShowPlan: () => void;
@@ -99,7 +100,7 @@ function ShareButton({ projectId, conversationId }: { projectId: string; convers
   );
 }
 
-export function Chat({ owner, projectId, conversationId, scope, onStarted, hasModels, models, planTarget, onPlanChange, onShowPlan, onShowChanges, files, onOpenFile }: Props) {
+export function Chat({ owner, projectId, conversationId, scope, onStarted, hasModels, models, threadRequest, planTarget, onPlanChange, onShowPlan, onShowChanges, files, onOpenFile }: Props) {
   const tr = useT();
   const [events, setEvents] = useState<StoredEvent[]>([]);
   const [stream] = useState(createStream);
@@ -131,7 +132,13 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
   const running = events.findLast((e) => e.type === "status")?.status === "running";
   const undo = useUndo(projectId, scope, running);
   const memory = useNotes(projectId, events.findLast((e) => e.type === "memory")?.id);
-  const [openThread, setOpenThread] = useState<string>();
+  const requested = threadRequest?.conversationId === conversationId ? threadRequest : undefined;
+  const [openThread, setOpenThread] = useState(requested?.thread);
+  const [answered, setAnswered] = useState(threadRequest);
+  if (threadRequest !== answered) {
+    setAnswered(threadRequest);
+    if (requested) setOpenThread(requested.thread);
+  }
   const threads = threadsOf(events, running);
   const thread = openThread ? threads.get(openThread) : undefined;
   // What helpers did shows in their own threads.

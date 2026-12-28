@@ -61,7 +61,7 @@ export const VIEWS = [
   },
   { id: "plan", group: "agents", label: msg("plan") },
   { id: "goals", group: "agents", label: msg("goals") },
-  { id: "team", group: "agents", label: msg("team") },
+  { id: "team", group: "agents", label: msg("threads") },
   { id: "github", group: "repo", label: msg("github") },
   { id: "ci", group: "repo", label: msg("CI"), fits: any(/^\.(github|gitea|forgejo)\/workflows\/|^\.gitlab-ci\.yml$/) },
   /** Opened by the header's Ship button, not from the row of tabs. */

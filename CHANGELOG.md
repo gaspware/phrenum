@@ -17,7 +17,7 @@
 - **Automations** (project settings): when the app reports an error or bug, CI fails, the live app goes down or a new issue arrives, Phrenum plans a fix or queues your task, up to a daily limit.
 - **Issue trackers** (project settings): open issues from Linear, Jira Cloud and Trello on the task board; queue the ones you want, with an optional comment back when done.
 - **Goals** (project tab): set a goal, a budget and a deadline; agents work through it in steps, report after each, and stop to ask when stuck.
-- **Team** (project tab): see which agents are working, on what and at what cost, and redirect or stop any of them.
+- **Threads** (header button, or the threads tab): every task with its state, and the helpers of the running ones with what they do and cost. Tap to open, redirect or stop.
 - **Edit on the page** (Preview, Click to change): change an element’s text, colours and spacing and save them to the files, without a model.
 - **Record a bug** (chat): show the bug on your screen and say what is wrong; `/debug` gets timed pictures and your words.
 
