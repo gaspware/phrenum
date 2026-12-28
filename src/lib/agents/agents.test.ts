@@ -143,6 +143,11 @@ describe("usage and budgets", () => {
     expect(client).not.toHaveBeenCalled();
   });
 
+  it("says how close the run was to its token limit", async () => {
+    await saveLimits(db, call.projectId, { ...DEFAULT_LIMITS, runTokens: 100 });
+    await expect(callAgent(db, call, fake())).rejects.toThrow(/\(0 of 100 used, and the next step may take [\d,]+\)/);
+  });
+
   it("runs on without a token limit, and sums a conversation's usage", async () => {
     await saveLimits(db, call.projectId, { ...DEFAULT_LIMITS, runTokens: null, projectTokens: null });
     await callAgent(db, call, fake());

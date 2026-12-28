@@ -2757,4 +2757,5 @@ export const nb: Record<string, string> = {
   "Last run: {used} of {max} tokens": "Siste kjøring: {used} av {max} tokens",
   "This chat: {used} tokens, about {cost}": "Denne samtalen: {used} tokens, omtrent {cost}",
   "Limits": "Grenser",
+  "Open limits": "Åpne grensene",
 };

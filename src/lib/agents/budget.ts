@@ -24,11 +24,14 @@ export type LimitName =
 
 /** Stops the run. The message names the limit, for the conversation. */
 export class BudgetError extends Error {
-  constructor(readonly limit: LimitName) {
+  /** `tokens` says how close the run was: each step is checked before it is sent. */
+  constructor(readonly limit: LimitName, tokens?: { used: number; max: number; next: number }) {
     const where = limit.startsWith("member") ? "on the Server page (the server's owner can)"
       : limit.startsWith("monthly") ? "on the Usage page"
       : limit.startsWith("task") ? "in its schedule or goal" : "in project settings";
-    super(`Run stopped: the ${limit} was reached. Raise it ${where} to continue.`);
+    const n = (value: number) => value.toLocaleString("en-US");
+    const counts = tokens ? ` (${n(tokens.used)} of ${n(tokens.max)} used, and the next step may take ${n(tokens.next)})` : "";
+    super(`Run stopped: the ${limit} was reached${counts}. Raise it ${where} to continue.`);
     this.name = "BudgetError";
   }
 }
@@ -139,20 +142,23 @@ export async function reserveCall(db: Db, call: Call) {
       .where(and(eq(modelUsage.userId, userId), gte(modelUsage.createdAt, monthStart())));
     const tokens = call.inputTokens + call.outputTokens;
     const costUsd = fixedCostUsd ?? estimateCost(call, call.inputTokens, call.outputTokens);
-    const over = (used: typeof run, max: number) => used.inputTokens + used.outputTokens + tokens > max;
+    const spent = (used: typeof run) => used.inputTokens + used.outputTokens;
+    const over = (used: typeof run, max: number) => spent(used) + tokens > max;
+    const reached = (limit: LimitName, used: typeof run, max: number) =>
+      new BudgetError(limit, { used: spent(used), max, next: tokens });
 
     if (run.calls >= limits.maxSteps) throw new BudgetError("model step limit");
     if (account.monthlyTokens !== null && over(month, account.monthlyTokens)) {
-      throw new BudgetError("monthly token cap");
+      throw reached("monthly token cap", month, account.monthlyTokens);
     }
     if (member.monthlyTokens !== null && over(month, member.monthlyTokens)) {
-      throw new BudgetError("member token budget");
+      throw reached("member token budget", month, member.monthlyTokens);
     }
     const [own] = await tx.select({ maxTokens: runs.maxTokens, maxUsd: runs.maxUsd }).from(runs)
       .where(eq(runs.id, call.runId));
-    if (own?.maxTokens != null && over(run, own.maxTokens)) throw new BudgetError("task token budget");
-    if (limits.runTokens !== null && over(run, limits.runTokens)) throw new BudgetError("run token budget");
-    if (limits.projectTokens !== null && over(project, limits.projectTokens)) throw new BudgetError("project token budget");
+    if (own?.maxTokens != null && over(run, own.maxTokens)) throw reached("task token budget", run, own.maxTokens);
+    if (limits.runTokens !== null && over(run, limits.runTokens)) throw reached("run token budget", run, limits.runTokens);
+    if (limits.projectTokens !== null && over(project, limits.projectTokens)) throw reached("project token budget", project, limits.projectTokens);
     if (costUsd !== null) {
       if (account.monthlyUsd !== null && month.costUsd + costUsd > account.monthlyUsd) {
         throw new BudgetError("monthly cost cap");
