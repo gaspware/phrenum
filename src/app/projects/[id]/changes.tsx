@@ -16,25 +16,18 @@ import { Finding, findingId, findingsAt, ReviewBar, useReview, type ReviewHandle
 import { RepoPicker } from "./repo-picker";
 import { SwipeReview } from "./swipe-review";
 import { CORRECTION_EVENT } from "./rule-suggestion";
+import { diffLine } from "./git-ui";
 import { QuickPull } from "./quick-pull";
 
 type Diff = { diff: string; truncated: boolean; hash: string };
 type Comments = Map<string, ReviewFinding[]>;
-
-const lineColor = (line: string) => {
-  if (line.startsWith("diff --git")) return "font-semibold";
-  if (line.startsWith("@@")) return "text-muted-foreground";
-  if (line.startsWith("+") && !line.startsWith("+++")) return "text-green-700 dark:text-green-400";
-  if (line.startsWith("-") && !line.startsWith("---")) return "text-destructive";
-  return "";
-};
 
 function Cell({ side, color }: { side: Side; color: string }) {
   if (!side) return <td colSpan={2} className="bg-muted/50" />;
   return (
     <>
       <td className="text-muted-foreground w-10 px-1 text-right select-none">{side.line}</td>
-      <td className={`px-1 break-all whitespace-pre-wrap ${side.changed ? `bg-foreground/5 ${color}` : ""}`}>{side.text}</td>
+      <td className={`px-1 break-all whitespace-pre-wrap ${side.changed ? color : ""}`}>{side.text}</td>
     </>
   );
 }
@@ -54,14 +47,14 @@ function SplitDiff({ diff, comments, review }: { diff: string; comments: Comment
       <tbody>
         {rows.map((row, i) => {
           if ("header" in row) {
-            return <tr key={i}><td colSpan={4} className={`break-all ${lineColor(row.header)}`}>{row.header}</td></tr>;
+            return <tr key={i}><td colSpan={4} className={`break-all ${diffLine(row.header)}`}>{row.header}</td></tr>;
           }
           const found = row.right && comments.get(anchorKey(paths[i], row.right.line));
           return (
             <Fragment key={i}>
               <tr className="align-top [&>td:nth-child(2)]:border-r">
-                <Cell side={row.left} color="text-destructive" />
-                <Cell side={row.right} color="text-green-700 dark:text-green-400" />
+                <Cell side={row.left} color="bg-destructive/10" />
+                <Cell side={row.right} color="bg-green-600/10" />
               </tr>
               {found && (
                 <tr><td colSpan={4}>{found.map((f) => <Finding key={f.id} finding={f} review={review} />)}</td></tr>
@@ -77,10 +70,10 @@ function SplitDiff({ diff, comments, review }: { diff: string; comments: Comment
 function UnifiedDiff({ diff, comments, review }: { diff: string; comments: Comments; review: ReviewHandle }) {
   const keys = anchors(diff);
   return (
-    <pre className="text-xs">
+    <pre className="w-max min-w-full text-xs">
       {diff.split("\n").map((line, i) => (
         <Fragment key={i}>
-          <div className={lineColor(line)}>{line || " "}</div>
+          <div className={diffLine(line)}>{line || " "}</div>
           {comments.get(keys[i] ?? "")?.map((f) => (
             // Stays in view when a long line makes the diff scroll sideways.
             <div key={f.id} className="sticky left-0 max-w-[min(36rem,75vw)]"><Finding finding={f} review={review} /></div>

@@ -2777,4 +2777,6 @@ export const nb: Record<string, string> = {
   "Finish or abort the merge first.": "Fullfør eller avbryt sammenslåingen først.",
   "Committed {commit}.": "Committet {commit}.",
   "Sort out publishing": "Ordne publiseringen",
+  "open": "åpen",
+  "closed": "lukket",
 };

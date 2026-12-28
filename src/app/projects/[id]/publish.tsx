@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import { Check } from "lucide-react";
+
 import { T, useT } from "@/lib/i18n/client";
 import { Button } from "@/components/ui/button";
 import { ASK_AI, FILES_CHANGED, OPEN_CONVERSATION } from "@/lib/files/signals";
@@ -12,6 +14,7 @@ import { opensPull, shipWork, type Text } from "@/lib/ui/ship-work";
 import { inRepo, scoped } from "@/lib/ui/scope";
 
 import { useForgeName } from "./forge";
+import { BranchName, CheckIcon, FilePath, StateBadge, pullState } from "./git-ui";
 import { CORRECTION_EVENT } from "./rule-suggestion";
 import { RepoPicker } from "./repo-picker";
 import { cn } from "@/lib/utils";
@@ -315,24 +318,37 @@ function RepositoryPublish({ projectId, scope, active, ready, vibe, repo }: Prop
       {ready && !status && !notice && <p className="text-muted-foreground text-sm"><T k="Checking where your work is…" /></p>}
       {status && next && (
         <>
-          <ol aria-label={tr("Progress")} className="flex gap-1 text-xs">
+          <ol aria-label={tr("Progress")} className="flex text-xs">
             {STEPS.map((name, i) => (
               <li
                 key={name} aria-current={i === next.step ? "step" : undefined}
                 className={cn(
-                  "text-muted-foreground min-w-0 flex-1 border-t-2 pt-1",
-                  i <= next.step && "border-foreground",
+                  "text-muted-foreground relative flex min-w-0 flex-1 flex-col items-center gap-1 text-center",
+                  // The line from the step before, which ends short of both dots.
+                  i > 0 && "before:bg-border before:absolute before:top-3 before:right-[calc(50%+1rem)] before:left-[calc(-50%+1rem)] before:h-0.5",
+                  i > 0 && i <= next.step && "before:bg-primary",
                   i === next.step && "text-foreground font-semibold",
                 )}
               >
+                <span aria-hidden className={cn(
+                  "bg-background flex size-6 items-center justify-center rounded-full border-2",
+                  i < next.step && "bg-primary border-primary text-primary-foreground",
+                  i === next.step && "border-primary text-primary",
+                )}>
+                  {i < next.step ? <Check className="size-3.5" /> : i + 1}
+                </span>
                 {name}
               </li>
             ))}
           </ol>
-          <section aria-label={tr("Next step")} className="space-y-2 rounded-lg border p-3">
+          <section aria-label={tr("Next step")} className={cn("bg-card space-y-2 rounded-lg border border-l-4 p-3", next.action === "merge" ? "border-l-green-600" : next.action === "pull" || next.action === "move" || next.action === "finish" || (!next.action && next.step >= 0) ? "border-l-warning" : "border-l-primary")}>
             <h2 className="font-semibold">{next.headline}</h2>
             <p className="text-muted-foreground text-sm">{next.detail}</p>
-            <p className="text-muted-foreground font-mono text-xs break-all">{status.branch} → {status.baseBranch}</p>
+            <p className="flex flex-wrap items-center gap-2">
+              <BranchName name={status.branch} /><span aria-hidden className="text-muted-foreground">→</span><BranchName name={status.baseBranch} />
+              {pullRequest && <StateBadge state={pullState(pullRequest)} />}
+              {current && overall(current.checks) && <CheckIcon state={overall(current.checks)} />}
+            </p>
             {wantsText && (
               <div className="space-y-2">
                 <input
@@ -371,7 +387,7 @@ function RepositoryPublish({ projectId, scope, active, ready, vibe, repo }: Prop
               </Button>
             )}
             {/* Stays in reach on a phone, however long the panel is. */}
-            <div className="max-lg:bg-background flex flex-wrap items-center gap-3 max-lg:sticky max-lg:bottom-0 max-lg:py-2">
+            <div className="max-lg:bg-card flex flex-wrap items-center gap-3 max-lg:sticky max-lg:bottom-0 max-lg:py-2">
               {next.action && next.action !== "view" && (
                 <Button
                   type="button" className="max-lg:w-full" onClick={primary}
@@ -427,11 +443,8 @@ function RepositoryPublish({ projectId, scope, active, ready, vibe, repo }: Prop
                         type="checkbox" checked={status.merging || !skipped.has(file.path)}
                         disabled={status.merging || busy} onChange={() => toggle(file.path)}
                       />
-                      <span className="min-w-0 font-mono text-xs break-all">{file.path}</span>
+                      <FilePath path={file.path} status={file.status} />
                     </label>
-                    <span className={cn("text-muted-foreground shrink-0 text-xs", file.status === "conflict" && "text-destructive")}>
-                      {file.status}
-                    </span>
                     {!vibe && !status.merging && (
                       <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void discard(file.path)}>
                         <T k="Discard" />
@@ -449,6 +462,7 @@ function RepositoryPublish({ projectId, scope, active, ready, vibe, repo }: Prop
               <ul className="rounded-lg border">
                 {status.commits.map((commit) => (
                   <li key={commit.sha} className="flex items-baseline gap-2 border-b px-3 py-1 text-sm last:border-b-0">
+                    <span aria-hidden className={cn("size-2 shrink-0 self-center rounded-full border-2", commit.pushed ? "bg-primary border-primary" : "border-warning")} />
                     <code className="text-muted-foreground text-xs">{commit.sha}</code>
                     <span className="min-w-0 grow break-words">{commit.subject}</span>
                     <span className="text-muted-foreground shrink-0 text-xs">
