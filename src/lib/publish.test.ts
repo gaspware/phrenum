@@ -206,8 +206,18 @@ describe("publish", () => {
     commit(work, "b.txt", "two\n");
     writeFileSync(path.join(work, "a.txt"), "edited\n");
     expect(await branchStatus(deps, project)).toMatchObject({ elsewhere: "main" });
-    expect(await moveWork(deps, project, author)).toEqual({ branch: "plenum/x" });
+    expect(await moveWork(deps, project)).toEqual({ branch: "plenum/x" });
     expect(await branchStatus(deps, project)).toMatchObject({ ahead: 1, files: [{ path: "a.txt" }] });
+  });
+
+  it("makes a new branch when the task's branch holds other work, keeping uncommitted changes", async () => {
+    commit(work, "own.txt", "x\n");
+    git(work, "switch", "--quiet", "main");
+    commit(work, "b.txt", "two\n");
+    writeFileSync(path.join(work, "b.txt"), "dirty\n");
+    expect(await moveWork(deps, project)).toEqual({ branch: "plenum/00000000" });
+    expect(readFileSync(path.join(work, "b.txt"), "utf8")).toBe("dirty\n");
+    expect(git(work, "log", "-1", "--format=%s")).toBe("b.txt");
   });
 
   it("keeps conflict markers when they are to be resolved", async () => {

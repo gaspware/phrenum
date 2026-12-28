@@ -98,7 +98,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/proj
       if ((await listProjectRepositories(db, project.id)).length) {
         return new Response(msg("Not available for tasks across several repositories."), { status: 409 });
       }
-      const moved = await moveWork(deps, project, await commitAuthor(db, user.id, forge.github));
+      const moved = await moveWork(deps, project);
       await recordAudit(db, project, "commit", `Moved work to ${moved.branch}`, user.login);
       return Response.json(moved);
     }

@@ -102,39 +102,24 @@ async function checkedOut(deps: PublishDeps, project: Project) {
 
 /**
  * Brings the checkout back to a branch that can be published, with the commits and changes it has.
- * The branch it was on is left as it is.
+ * Nothing is merged, so it cannot conflict: when the task's branch holds other work, or is the
+ * default or base branch, a new branch is made where the checkout is.
  */
-export function moveWork(deps: PublishDeps, project: Project, author: Author) {
+export function moveWork(deps: PublishDeps, project: Project) {
   const { app } = withForge(deps, project.forge, project.userId);
   return onGitHub(deps, project, async (repository, userToken) => {
     const id = project.workspace ?? project.id;
     await deps.sandbox.ensure(id);
-    const isDefault = project.workingBranch === repository.defaultBranch;
-    const taken = isDefault ? await (app as PublishClient & BranchClient).listBranches(userToken, project.repository) : [];
+    const taken = await (app as PublishClient & BranchClient).listBranches(userToken, project.repository);
     return withWriteLock(id, async () => {
       if (await isMerging(deps.sandbox, id)) throw new ChangesError(msg("Finish or abort the merge first."));
+      const exists = (name: string) => succeeds(deps, project, "rev-parse", "--quiet", "--verify", `refs/heads/${name}`);
+      // Whether the branch can simply move here, without leaving anything of its own behind.
+      const free = async (name: string) => ![repository.defaultBranch, project.baseBranch].includes(name) &&
+        (await exists(name) ? await isAncestor(deps, project, name, "HEAD") : !taken.includes(name));
       let branch = project.workingBranch;
-      for (let n = 1; branch === repository.defaultBranch || taken.includes(branch); n++) {
-        branch = n === 1 ? ownBranch(id) : `${ownBranch(id)}-${n}`;
-      }
-      const exists = await succeeds(deps, project, "rev-parse", "--quiet", "--verify", `refs/heads/${branch}`);
-      const git = async (...args: string[]) =>
-        (await deps.sandbox.exec(id, [...asAuthor(author), ...GIT, ...args])).exitCode === 0;
-      // Nothing of its own to keep: the branch can simply move here.
-      if (!exists || (await isAncestor(deps, project, branch, "HEAD"))) {
-        await run(deps.sandbox, id, [...GIT, "switch", "--quiet", "--no-track", "-C", branch]);
-      } else {
-        const from = await output(deps, project, "rev-parse", "HEAD");
-        const back = await output(deps, project, "branch", "--show-current");
-        if (!(await git("switch", "--quiet", branch))) {
-          throw new ChangesError(msg(`Your uncommitted changes do not fit on ${branch}. Commit them first.`));
-        }
-        if (!(await git("merge", "--quiet", "--no-edit", "--autostash", from))) {
-          await git("merge", "--abort");
-          await git("switch", "--quiet", back || from);
-          throw new ChangesError(msg(`The work conflicts with ${branch}. Ask an agent to merge it.`));
-        }
-      }
+      for (let n = 1; !(await free(branch)); n++) branch = n === 1 ? ownBranch(id) : `${ownBranch(id)}-${n}`;
+      await run(deps.sandbox, id, [...GIT, "switch", "--quiet", "--no-track", "-C", branch]);
       if (branch !== project.workingBranch) await rename(deps, project, id, branch);
       return { branch };
     });
@@ -159,7 +144,7 @@ export function branchStatus(deps: PublishDeps, project: Project, fetch = true, 
     if (!target && pullRequest?.state === "open" && pullRequest.base) project = { ...project, baseBranch: pullRequest.base };
     // The checkout was switched by hand or by an agent, or its branch became the default one.
     const current = await checkedOut(deps, project);
-    if (current !== project.workingBranch || project.workingBranch === repository.defaultBranch) {
+    if (current !== project.workingBranch || [repository.defaultBranch, project.baseBranch].includes(project.workingBranch)) {
       return {
         head: "", ahead: 0, behind: 0, unpushed: 0, diverged: false, stale: false, files: [], merging: false, commits: [],
         elsewhere: current || "HEAD", baseBranch: project.baseBranch, branch: project.workingBranch, pushed: false, pullRequest: null,

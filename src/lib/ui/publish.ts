@@ -36,7 +36,7 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** What GitHub says about the open pull request, once it has been asked. */
 export type OpenPull = { checks: CheckState | null; mergeable: boolean | null; blocked: boolean };
 
-export function nextStep(status: Status, pull?: OpenPull): NextStep {
+export function nextStep(status: Status, pull?: OpenPull, forge = "GitHub"): NextStep {
   const { files, merging, diverged, unpushed, ahead, pushed, pullRequest, head, baseBranch } = status;
   const open = pullRequest?.state === "open";
   const merged = pullRequest?.state === "merged" && pullRequest.sha === head;
@@ -52,7 +52,7 @@ export function nextStep(status: Status, pull?: OpenPull): NextStep {
     return next(0, "A merge needs finishing", `Resolve the conflicts with ${baseBranch}, then finish the merge.`, "finish", "Finish merge");
   }
   if (diverged) {
-    return next(1, "GitHub has commits this task does not have",
+    return next(1, `${forge} has commits this task does not have`,
       "Someone else pushed to this branch. Get their commits, then push.", "pull", "Get their commits");
   }
   if (files.length) {
@@ -80,7 +80,7 @@ export function nextStep(status: Status, pull?: OpenPull): NextStep {
   }
   if (open) {
     return next(3, `Pull request #${pullRequest.number} is ${pullRequest.draft ? "a draft" : "open"}`,
-      "Review and merge it on GitHub.", "view", "View pull request");
+      `Review and merge it on ${forge}.`, "view", "View pull request");
   }
   return next(2, "Ready for a pull request",
     pullRequest?.state === "closed" ? `Pull request #${pullRequest.number} was closed without merging.` : "Everything is pushed.",

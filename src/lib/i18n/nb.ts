@@ -2715,7 +2715,6 @@ export const nb: Record<string, string> = {
   "Create a project from one of them, or from a new empty one. Then describe the app you want in its chat.": "Lag et prosjekt fra ett av dem, eller fra et nytt tomt. Beskriv så appen du vil ha i chatten der.",
   "Start tasks from pull requests and issues. To publish your own work, press Ship.": "Start oppgaver fra pull-forespørsler og saker. Trykk Lever for å publisere ditt eget arbeid.",
   "Agents": "Agenter",
-  "Committed {commit}. Press Ship to publish it.": "Committet {commit}. Trykk Lever for å publisere.",
   "Build a new app from an idea": "Bygg en ny app fra en idé",
   "Pull requests and issues": "Pull-forespørsler og saker",
   "Reports, visitors and ideas": "Rapporter, besøkende og idéer",
@@ -2776,6 +2775,6 @@ export const nb: Record<string, string> = {
   "Your new changes touch what has since changed on {0}, so nothing was moved. Ask an agent to move them over.": "De nye endringene dine berører noe som har blitt endret på {0} siden, så ingenting ble flyttet. Be en agent flytte dem over.",
   "The merged pull request has commits this task does not have.": "Den sammenslåtte pull requesten har commits som denne oppgaven ikke har.",
   "Finish or abort the merge first.": "Fullfør eller avbryt sammenslåingen først.",
-  "Your uncommitted changes do not fit on {0}. Commit them first.": "De uncommittede endringene passer ikke på {0}. Commit dem først.",
-  "The work conflicts with {0}. Ask an agent to merge it.": "Arbeidet er i konflikt med {0}. Be en agent slå det sammen.",
+  "Committed {commit}.": "Committet {commit}.",
+  "Sort out publishing": "Ordne publiseringen",
 };

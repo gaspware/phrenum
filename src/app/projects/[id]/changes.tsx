@@ -16,6 +16,7 @@ import { Finding, findingId, findingsAt, ReviewBar, useReview, type ReviewHandle
 import { RepoPicker } from "./repo-picker";
 import { SwipeReview } from "./swipe-review";
 import { CORRECTION_EVENT } from "./rule-suggestion";
+import { QuickPull } from "./quick-pull";
 
 type Diff = { diff: string; truncated: boolean; hash: string };
 type Comments = Map<string, ReviewFinding[]>;
@@ -189,7 +190,7 @@ function RepositoryChanges({ projectId, scope, active, reviewable, repo }: Props
       });
       setCommitting(false);
       if (!response) return;
-      setNotice(tr("Committed {commit}. Press Ship to publish it.", { commit: (await response.json()).commit }));
+      setNotice(tr("Committed {commit}.", { commit: (await response.json()).commit }));
       setMessage("");
       // A commit ends what can be undone.
       window.dispatchEvent(new Event(FILES_CHANGED));
@@ -215,6 +216,7 @@ function RepositoryChanges({ projectId, scope, active, reviewable, repo }: Props
         )}
       </div>
       {notice && <p role="status" className="text-sm whitespace-pre-wrap">{notice}</p>}
+      {active && !repo && <QuickPull projectId={projectId} scope={scope} version={0} />}
       {!changes && !notice && <p className="text-muted-foreground text-sm"><T k="Loading changes…" /></p>}
       {changes && !changes.diff && <p className="text-muted-foreground text-sm"><T k="No uncommitted changes. Edits by you or the agents show up here." /></p>}
       {/* The diff as it was when opened, so that a running agent does not shuffle the files under a finger. */}

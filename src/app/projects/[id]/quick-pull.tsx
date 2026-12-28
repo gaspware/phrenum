@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { T, useT } from "@/lib/i18n/client";
 import { Button } from "@/components/ui/button";
-import { FILES_CHANGED } from "@/lib/files/signals";
+import { FILES_CHANGED, OPEN_SHIP } from "@/lib/files/signals";
 import { problem } from "@/lib/ui/problem";
 import type { Status } from "@/lib/ui/publish";
 import { scoped } from "@/lib/ui/scope";
@@ -58,7 +58,12 @@ export function QuickPull({ projectId, scope, version }: { projectId: string; sc
     const latest = await load();
     if (latest) {
       const shipped = await shipWork({
-        status: latest, call: post, onStep: (step) => setDoing(tr(step)),
+        status: latest, call: post,
+        // A step that worked out after all, such as a description no model would write, leaves no error.
+        onStep: (step) => {
+          setError("");
+          setDoing(tr(step));
+        },
         onCommit: () => window.dispatchEvent(new Event(FILES_CHANGED)),
       });
       const after = await load();
@@ -71,7 +76,15 @@ export function QuickPull({ projectId, scope, version }: { projectId: string; sc
     setDoing("");
   }
 
-  if (!status || status.merging || status.diverged) return null;
+  if (!status) return null;
+  // Never a dead end: what one click cannot do is explained under Ship.
+  if (status.merging || status.diverged || status.elsewhere) {
+    return (
+      <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => window.dispatchEvent(new Event(OPEN_SHIP))}>
+        <T k="Sort out publishing" />
+      </Button>
+    );
+  }
   const work = status.files.length > 0 || (status.ahead > 0 && (status.unpushed > 0 || !status.pushed));
   const pull = status.pullRequest;
   const link = pull && (done || pull.state === "open");

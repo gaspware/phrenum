@@ -128,7 +128,7 @@ function RepositoryPublish({ projectId, scope, active, ready, vibe, repo }: Prop
   const picked = status?.files.filter((file) => !skipped.has(file.path)) ?? [];
   const next = status && nextStep(status, current && {
     checks: overall(current.checks), mergeable: current.mergeable, blocked: current.blocked,
-  });
+  }, forge);
   const opensPullRequest = !!status && opensPull(status) &&
     (next?.action === "ship" || next?.action === "push" || next?.action === "open");
   const wantsText = opensPullRequest || next?.action === "ship" || next?.action === "finish";
