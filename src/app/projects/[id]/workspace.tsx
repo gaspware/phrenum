@@ -1,7 +1,7 @@
 "use client";
 
 import { msg } from "@/lib/i18n";
-import { Brain, Bug, CalendarClock, FileCode, Inbox, Menu, Network, Rocket, Search, Settings, type LucideIcon } from "lucide-react";
+import { Brain, Bug, CalendarClock, ChevronDown, FileCode, Inbox, Menu, Network, Rocket, Search, Settings, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -118,6 +118,8 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   const [vibe, setVibe] = useState(initialVibe);
   /** The header's buttons, which narrow screens fold into a menu. */
   const [menu, setMenu] = useState(false);
+  /** Narrow screens keep the task bar in a drawer under the header. */
+  const [drawer, setDrawer] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   /** On a wide screen, the editor area alone. */
   const [wide, setWide] = useState(false);
@@ -332,7 +334,16 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
         <Link className="text-muted-foreground hover:text-foreground shrink-0 text-sm" href="/" aria-label={tr("Back to projects")}>
           ←<span className="max-sm:hidden">{" "}<T k="Projects" /></span>
         </Link>
-        <h1 className="min-w-0 truncate font-semibold">{repository}</h1>
+        <h1 className={cn("min-w-0 truncate font-semibold", !terminalProject && "max-lg:hidden")}>{repository}</h1>
+        {!terminalProject && (
+          <button
+            type="button" className="flex min-w-0 items-center gap-1 lg:hidden" aria-expanded={drawer} title={tr("Tasks")}
+            onClick={() => setDrawer(!drawer)}
+          >
+            <span className="truncate font-semibold">{task?.title ?? repository}</span>
+            <ChevronDown aria-hidden className={cn("size-4 shrink-0", drawer && "rotate-180")} />
+          </button>
+        )}
         {!vibe && (
           <span className="text-muted-foreground min-w-0 truncate font-mono text-xs max-sm:hidden" title={tr("This task’s branch")}>
             {task ? task.branch : shared ? branch : <T k={"new branch"} />}
@@ -382,15 +393,22 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
         </div>
       </header>
       {stopped && <Stopped mine={stopped.mine} />}
-      {!terminalProject && <TaskBar
-        projectId={projectId} tasks={tasks} selected={conversationId} onSelect={select}
-        onDeleted={() => {
-          setConversationId(undefined);
-          tabs.discard();
-          void reload();
-        }}
-        onRenamed={() => void reload()}
-      />}
+      {!terminalProject && <div className={cn("lg:block", !drawer && "hidden")}>
+        <p className="bg-card text-muted-foreground truncate px-3 pt-1.5 text-xs lg:hidden">{repository}</p>
+        <TaskBar
+          projectId={projectId} tasks={tasks} selected={conversationId}
+          onSelect={(id) => {
+            setDrawer(false);
+            select(id);
+          }}
+          onDeleted={() => {
+            setConversationId(undefined);
+            tabs.discard();
+            void reload();
+          }}
+          onRenamed={() => void reload()}
+        />
+      </div>}
       <nav aria-label={tr("Panels")} className="bg-card flex border-b lg:hidden">
         {(vibe ? VIBE_MOBILE : MOBILE).filter((name) => (owner || name !== "ship") && (!terminalProject || name !== "chat")).map((name) => (
           <button
