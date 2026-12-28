@@ -3,8 +3,12 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/gaspware/plenum/main/install.sh | sudo sh
 #
+# For use on this computer only, at http://app.phrenum.localhost:3000 (install.ps1 does this in WSL):
+#
+#   curl -fsSL https://raw.githubusercontent.com/gaspware/plenum/main/install.sh | sudo PLENUM_LOCAL=1 sh
+#
 # Safe to run again: settings and secrets are kept, and a newer release is installed.
-# Optional environment: PLENUM_DOMAIN, PLENUM_GITHUB_LOGIN, PLENUM_VERSION, PLENUM_DIR (/opt/plenum).
+# Optional environment: PLENUM_DOMAIN, PLENUM_GITHUB_LOGIN, PLENUM_VERSION, PLENUM_DIR (/opt/plenum), PLENUM_LOCAL.
 set -eu
 
 REPO=gaspware/plenum
@@ -49,6 +53,19 @@ check_server() {
   command -v iptables >/dev/null || die "Install iptables first."
 }
 
+# Under WSL the resolver has a private address, which the firewall keeps sandboxes away from.
+local_dns() {
+  [ "${PLENUM_LOCAL:-}" = 1 ] && grep -qi microsoft /proc/version || return 0
+  ! docker info -f '{{.OperatingSystem}}' | grep -q 'Docker Desktop' ||
+    die "Turn off Docker Desktop's WSL integration for this distribution. The sandbox firewall cannot protect it."
+  [ ! -f /etc/docker/daemon.json ] || return 0
+  say "Giving containers public DNS servers (1.1.1.1, 8.8.8.8)"
+  mkdir -p /etc/docker
+  printf '{ "dns": ["1.1.1.1", "8.8.8.8"] }\n' > /etc/docker/daemon.json
+  chmod 644 /etc/docker/daemon.json
+  systemctl restart docker || die "Docker did not restart: journalctl -u docker"
+}
+
 latest_version() {
   url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") ||
     die "Could not reach GitHub. Set PLENUM_VERSION to choose a release."
@@ -71,14 +88,18 @@ configure() {
     die "A Phrenum database already exists (volume plenum_postgres-data) but $DIR/.env does not. Restore .env, or see docs/install.md."
   fi
   domain=${PLENUM_DOMAIN:-}
-  if [ -z "$domain" ]; then
+  url=
+  login=${PLENUM_GITHUB_LOGIN:-}
+  if [ "${PLENUM_LOCAL:-}" = 1 ]; then
+    domain=app.phrenum.localhost
+    url=http://$domain:3000
+  elif [ -z "$domain" ]; then
     ask "Domain that points to this server (such as phrenum.example.com)"
     domain=$answer
   fi
   printf '%s' "$domain" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$' ||
     die "Give the domain alone, without https://. Without a terminal, set PLENUM_DOMAIN."
-  login=${PLENUM_GITHUB_LOGIN:-}
-  if [ -z "$login" ]; then
+  if [ -z "$login" ] && [ "${PLENUM_LOCAL:-}" != 1 ]; then
     ask "Your GitHub login (Enter to use an email account instead)"
     login=$answer
   fi
@@ -88,7 +109,7 @@ configure() {
 COMPOSE_PROJECT_NAME=plenum
 COMPOSE_FILE=docker-compose.yml:docker-compose.images.yml:compose.override.yml
 DOMAIN=$domain
-APP_URL=https://$domain
+APP_URL=${url:-https://$domain}
 POSTGRES_PASSWORD=$password
 DATABASE_URL=postgres://plenum:$password@postgres:5432/plenum
 APP_ENCRYPTION_KEY=$key
@@ -99,10 +120,23 @@ GITHUB_APP_CLIENT_SECRET=
 GITHUB_APP_PRIVATE_KEY=
 GITHUB_APP_WEBHOOK_SECRET=
 EOF
+  # The preview needs a hostname of its own, on the same site for its cookie to reach the frame.
+  [ "${PLENUM_LOCAL:-}" != 1 ] || put PREVIEW_URL http://preview.phrenum.localhost:3001
 }
 
 write_proxy() {
   [ -f "$DIR/compose.override.yml" ] && return
+  if [ "${PLENUM_LOCAL:-}" = 1 ]; then
+    cat > "$DIR/compose.override.yml" <<'EOF'
+# This computer only. Yours to change: the installer does not overwrite it.
+services:
+  web:
+    ports: ["127.0.0.1:3000:3000", "127.0.0.1:3001:3001"]
+    # So that Phrenum reaches its own APP_URL.
+    extra_hosts: ["app.phrenum.localhost:127.0.0.1"]
+EOF
+    return
+  fi
   cat > "$DIR/compose.override.yml" <<'EOF'
 # HTTPS in front of Phrenum. Yours to change: the installer does not overwrite it.
 services:
@@ -160,6 +194,7 @@ backup_database() {
 
 main() {
   check_server
+  local_dns
   umask 077
   mkdir -p "$DIR"
   DIR=$(cd "$DIR" && pwd)
