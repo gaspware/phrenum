@@ -1,7 +1,7 @@
 "use client";
 
 import { msg } from "@/lib/i18n";
-import { Brain, Bug, CalendarClock, ChevronDown, FileCode, Inbox, Menu, Network, Rocket, Search, Settings, type LucideIcon } from "lucide-react";
+import { Brain, Bug, CalendarClock, ChevronDown, FileCode, Inbox, ListTree, Menu, Network, Rocket, Search, Settings, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -57,6 +57,7 @@ import { NetworkRequests } from "./network-requests";
 import { OutputsPanel } from "./outputs";
 import { GoalsPanel } from "./goals";
 import { TeamPanel } from "./team";
+import type { ThreadRequest } from "./threads";
 import { GuidePanel } from "./guide";
 import { PluginButtons } from "./plugin-buttons";
 import { TerminalPanel, type TerminalHandle } from "./terminal";
@@ -113,6 +114,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   const scope = shared ? "" : conversationId ?? "";
   /** A new task has no checkout until its first message. */
   const ready = shared || Boolean(conversationId);
+  const running = tasks.filter((t) => t.state === "running").length;
   const [mobile, setMobile] = useState<(typeof MOBILE)[number]>(terminalProject ? "terminal" : "chat");
   const [view, setView] = useState<ViewId>("editor");
   const [vibe, setVibe] = useState(initialVibe);
@@ -125,6 +127,8 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
   const [wide, setWide] = useState(false);
   const [planTarget, setPlanTarget] = useState<HTMLElement | null>(null);
   const [hasPlan, setHasPlan] = useState(false);
+  /** A task, or one of its helpers' threads, picked in the threads list for the chat to show. */
+  const [threadRequest, setThreadRequest] = useState<ThreadRequest>();
   const terminalInput = useRef<TerminalHandle>(null);
   /** The chat column shows Claude Code instead of Phrenum's own agents. */
   const [claude, setClaude] = useState(false);
@@ -207,6 +211,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
     }
     setConversationId(id);
     setHasPlan(false);
+    setThreadRequest(undefined);
   }
 
   /** Opens the editor window, or brings the open one forward without reloading it. */
@@ -226,9 +231,13 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
     setMobile("editor");
   }
 
-  /** From the goals and team tabs. A task made on the server is not listed yet. */
-  function openTask(id: string) {
-    void reload().then(() => select(id));
+  /** From the goals and threads tabs. A task made on the server is not listed yet. */
+  function openTask(id: string, thread?: string) {
+    void reload().then(() => {
+      select(id);
+      setThreadRequest({ conversationId: id, thread });
+    });
+    setClaude(false);
     setMobile("chat");
   }
 
@@ -350,6 +359,19 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
           </span>
         )}
         <span className="ml-auto" />
+        {(offered as readonly ViewId[]).includes("team") && !vibe && (
+          <Button
+            type="button" size="sm" variant="ghost" className="relative max-sm:w-8 max-sm:px-0" aria-pressed={shown === "team"} title={tr("Threads and helpers")}
+            onClick={() => { setView("team"); setMobile("editor"); setDrawer(false); }}
+          >
+            <ListTree aria-hidden /><span className="sr-only"><T k="Threads and helpers" /></span>
+            {running > 0 && (
+              // Narrow screens keep the room for the task's name.
+              <span className="text-xs tabular-nums max-sm:hidden"><T k="{running} running" v={{ running }} /></span>
+            )}
+            {running > 0 && <span aria-hidden className="bg-primary absolute top-1 right-1 size-2 rounded-full sm:hidden" />}
+          </Button>
+        )}
         {owner && (
           <Button type="button" size="sm" aria-pressed={shown === "ship"} onClick={() => { setView("ship"); setMobile("editor"); }}>
             <Rocket aria-hidden /><T k="Ship" />
@@ -552,7 +574,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "team" && "hidden")}>
               {/* Only when open: it asks every few seconds. */}
-              {shown === "team" && <TeamPanel projectId={projectId} onOpenTask={openTask} />}
+              {shown === "team" && <TeamPanel projectId={projectId} tasks={tasks} onOpenTask={openTask} />}
             </div>
             <div className={cn("min-h-0 flex-1 overflow-auto p-2", shown !== "changes" && "hidden")}>
               {ready ? <Changes key={scope} projectId={projectId} scope={scope} active={shown === "changes"} reviewable={!terminalProject} /> : <NoCheckout />}
@@ -639,7 +661,7 @@ export function Workspace({ forge, projectId, repository, branch, initialTasks, 
               owner={owner}
               key={conversationId ?? "new"} projectId={projectId} conversationId={conversationId} scope={scope}
               onStarted={started} hasModels={hasModels}
-              planTarget={planTarget} onPlanChange={setHasPlan} onShowPlan={showPlan} onShowChanges={vibe ? undefined : showChanges}
+              threadRequest={threadRequest} planTarget={planTarget} onPlanChange={setHasPlan} onShowPlan={showPlan} onShowChanges={vibe ? undefined : showChanges}
               files={{ paths: listing?.paths, error, recent }} onOpenFile={vibe ? undefined : open}
             />
           </div>

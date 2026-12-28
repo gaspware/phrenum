@@ -7,6 +7,9 @@ import { T } from "@/lib/i18n/client";
 import { Button } from "@/components/ui/button";
 import type { StoredEvent, ThreadStatus } from "@/lib/runs/events";
 
+/** A new object for every pick, so that picking the same one again shows it again. */
+export type ThreadRequest = { conversationId: string; thread?: string };
+
 export type Thread = { id: string; title: string; slot: string; agent?: string; status: ThreadStatus };
 
 const STATES: Record<ThreadStatus, string> = {
