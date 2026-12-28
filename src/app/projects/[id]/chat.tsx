@@ -26,6 +26,7 @@ import { describesApp, guessMode } from "@/lib/start-box";
 import { AttachButton, AttachmentTray, Thumbnail, useAttachments, useVision } from "./attachments";
 import { AlertPrompt } from "./alert-prompt";
 import { CompareStart } from "./compare";
+import { ChatUsage } from "./chat-usage";
 import { MemoryCard, useNotes } from "./memory-card";
 import { MentionButton, useMentions, type ProjectFiles } from "./mentions";
 import { MessageText, type FileLinks } from "./message";
@@ -569,8 +570,8 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
             );
           }
           const entry = e.type === "user" && e.mode && e.mode !== "implement"
-            ? <Entry key={e.id} event={{ ...e, text: withCommand(e.mode, e.text) }} files={links} />
-            : <Entry key={e.id} event={e} files={links} />;
+            ? <Entry settings={`/projects/${projectId}/settings`} key={e.id} event={{ ...e, text: withCommand(e.mode, e.text) }} files={links} />
+            : <Entry settings={`/projects/${projectId}/settings`} key={e.id} event={e} files={links} />;
           if (thread || running || (e.type !== "user" && e.type !== "text")) return entry;
           return <Fragment key={e.id}>{entry}<li>{branchButton(e.id)}</li></Fragment>;
         })}
@@ -728,6 +729,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
           <Button type="submit" title={tr("Send (Ctrl/⌘+Enter)")} disabled={sending || attachments.busy || blind}>{sending ? <T k={"Sending…"} /> : <T k={"Send"} />}</Button>
         )}
       </form>
+      {conversationId && <ChatUsage projectId={projectId} conversationId={conversationId} changed={`${events.length}:${running}`} />}
     </div>
   );
 }
@@ -823,7 +825,7 @@ function Working() {
   );
 }
 
-function Entry({ event, files }: { event: StoredEvent; files?: FileLinks }) {
+function Entry({ event, files, settings }: { event: StoredEvent; files?: FileLinks; settings?: string }) {
   const tr = useT();
   switch (event.type) {
     case "user":
@@ -854,7 +856,14 @@ function Entry({ event, files }: { event: StoredEvent; files?: FileLinks }) {
         </li>
       );
     case "notice":
-      return <li role="status" className={event.failed ? "text-destructive text-sm" : "text-sm italic"}>{event.text}</li>;
+      return (
+        <li role="status" className={event.failed ? "text-destructive text-sm" : "text-sm italic"}>
+          {event.text}
+          {settings && event.failed && /^Run stopped: .* in project settings /.test(event.text) && (
+            <> <Link className="underline" href={settings}><T k="Open limits" /></Link></>
+          )}
+        </li>
+      );
     case "status":
       return event.status === "stopped" ? <li className="text-sm italic"><T k="Stopped." /></li> : null;
     case "undo":

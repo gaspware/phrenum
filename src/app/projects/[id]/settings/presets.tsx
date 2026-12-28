@@ -11,17 +11,17 @@ const PRESETS = [
   {
     name: msg("Save money"), about: msg("Cheaper models for simple tasks, shorter runs, and nothing pushed on its own."),
     ticked: { autoModels: true, autoRepair: false, autopilot: false, fasterStarts: false },
-    limits: { runTokens: 100_000, maxSteps: 25, maxSubagentCalls: 6 },
+    limits: { runTokens: "5M", maxSteps: 100, maxSubagentCalls: 20 },
   },
   {
     name: msg("Balanced"), about: msg("The limits a new project starts with."),
     ticked: { autoModels: false, autoRepair: false, autopilot: false, fasterStarts: false },
-    limits: { runTokens: 200_000, maxSteps: 40, maxSubagentCalls: 12 },
+    limits: { runTokens: "10M", maxSteps: 200, maxSubagentCalls: 40 },
   },
   {
     name: msg("Hands-off"), about: msg("Longer runs, faster starts, and Phrenum repairs CI and answers review comments by pushing."),
     ticked: { autoModels: false, autoRepair: true, autopilot: true, fasterStarts: true },
-    limits: { runTokens: 400_000, maxSteps: 80, maxSubagentCalls: 20 },
+    limits: { runTokens: "20M", maxSteps: 400, maxSubagentCalls: 80 },
   },
 ];
 
