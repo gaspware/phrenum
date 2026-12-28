@@ -28,7 +28,7 @@ export function ChatUsage({ projectId, conversationId, changed }: { projectId: s
   const { run, chat, week } = usage;
   const resets = new Date(week.resetsAt).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
   return (
-    <p className="text-muted-foreground text-xs">
+    <p className="text-muted-foreground shrink-0 text-xs max-lg:overflow-x-auto max-lg:whitespace-nowrap">
       {run.limit === null
         ? <T k="Last run: {used} tokens, no limit" v={{ used: formatTokens(run.tokens) }} />
         : <T k="Last run: {used} of {max} tokens" v={{ used: formatTokens(run.tokens), max: formatTokens(run.limit) }} />}
