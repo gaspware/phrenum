@@ -389,7 +389,7 @@ export const nb: Record<string, string> = {
   "offline": "frakoblet",
   "Members of my shared projects may run tasks and terminals on it": "Medlemmer i mine delte prosjekter kan kjøre oppgaver og terminaler på den",
   "Run this on the computer. The token is not shown again.": "Kjør dette på datamaskinen. Tokenet vises ikke igjen.",
-  "docker run -d --name plenum-runner --restart unless-stopped --user root -v /var/run/docker.sock:/var/run/docker.sock -e PLENUM_URL={origin} -e PLENUM_RUNNER_TOKEN={token} ghcr.io/gaspware/plenum:{version} node runner/runner.mjs": "docker run -d --name plenum-runner --restart unless-stopped --user root -v /var/run/docker.sock:/var/run/docker.sock -e PLENUM_URL={origin} -e PLENUM_RUNNER_TOKEN={token} ghcr.io/gaspware/plenum:{version} node runner/runner.mjs",
+  "docker run -d --name plenum-runner --restart unless-stopped --user root -v /var/run/docker.sock:/var/run/docker.sock -e PLENUM_URL={origin} -e PLENUM_RUNNER_TOKEN={token} ghcr.io/gaspware/phrenum:{version} node runner/runner.mjs": "docker run -d --name plenum-runner --restart unless-stopped --user root -v /var/run/docker.sock:/var/run/docker.sock -e PLENUM_URL={origin} -e PLENUM_RUNNER_TOKEN={token} ghcr.io/gaspware/phrenum:{version} node runner/runner.mjs",
   "To let projects use Docker there, add <0>-e PLENUM_ALLOW_DOCKER=1</0>. A project with Docker on can take control of that computer.": "For at prosjekter skal kunne bruke Docker der, legg til <0>-e PLENUM_ALLOW_DOCKER=1</0>. Et prosjekt med Docker på kan ta kontroll over den datamaskinen.",
   "Add computer": "Legg til datamaskin",
   "Coolify connected.": "Coolify er koblet til.",

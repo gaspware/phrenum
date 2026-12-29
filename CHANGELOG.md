@@ -10,7 +10,7 @@
 - **Fewer tokens**: the scout’s model summarizes long chats, and old file writes are no longer resent.
 - **Memory**: sandboxes and terminal agents together stay within the server’s RAM (`SANDBOX_TOTAL_MEMORY_MB`).
 - **Stop everything** now also blocks review, guide and every other model call.
-- **Plenum is now Phrenum.** Only the name changes: `PLENUM_*` settings, `/opt/plenum`, `plenum.sh`, volumes, images and addresses stay, so upgrading works as before. On GitLab and Gitea, `@phrenum` and `@plenum` both work.
+- **Plenum is now Phrenum.** Only the name changes: `PLENUM_*` settings, `/opt/plenum`, `plenum.sh`, volumes and your own addresses stay, so upgrading works as before. The repository is now `gaspware/phrenum` and the published images are `ghcr.io/gaspware/phrenum` and `phrenum-sandbox`. On GitLab and Gitea, `@phrenum` and `@plenum` both work.
 
 - **Windows 11**: one PowerShell line installs Phrenum for use on that computer (`install.ps1`).
 - **A bigger editor**: highlighting for PHP, SQL, Java, Kotlin, Swift, C#, Rust and more; Tab indents, line wrap, text size and autosave; AI suggestions as you type (off by default) and “Change with AI” on a selection; outline and go to symbol; PHP code intelligence; undo single changes in the diff; picture preview, upload and download; maximise. PHP code intelligence needs a rebuilt sandbox image.

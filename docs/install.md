@@ -8,7 +8,7 @@ On Coolify, follow [Deploy on Coolify](../README.md#deploy-on-coolify) instead o
 On a plain Linux server (x86-64 or arm64, with systemd), with a domain pointing to it and ports 80 and 443 open:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gaspware/plenum/main/install.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/gaspware/phrenum/main/install.sh | sudo sh
 ```
 
 It installs Docker if missing, asks for the domain, writes `/opt/plenum/.env` with new secrets, serves HTTPS with Caddy,
@@ -28,7 +28,7 @@ The rest of this page installs by hand.
 In PowerShell run as administrator, signed in as the account that will use Phrenum:
 
 ```powershell
-irm https://raw.githubusercontent.com/gaspware/plenum/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/gaspware/phrenum/main/install.ps1 | iex
 ```
 
 It installs WSL (restart, then run the line again), an Ubuntu distribution named `Phrenum` with Docker Engine,
@@ -53,7 +53,7 @@ account and the setup code. Virtualization must be on; 16 GB of RAM is advised, 
 2. Get the code:
 
    ```sh
-   git clone https://github.com/gaspware/plenum.git && cd plenum
+   git clone https://github.com/gaspware/phrenum.git plenum && cd plenum
    ```
 
 3. Write the settings and an HTTPS proxy. Change the first two lines:
@@ -152,7 +152,7 @@ can afford to lose, and only code you trust. Members of a shared project cannot 
 Ports that containers publish are on the host `docker`, not `localhost`, so the Preview tab does not show them.
 `docker run -v /workspace/...` works. A project with an image of its own has `docker` but not `compose` or `buildx`.
 
-For a `gaspware/plenum` project:
+For a `gaspware/phrenum` project:
 
 - Lint, type check and tests (`npm ci && npm run lint && npm run typecheck && npm test`) need no Docker.
 - For a live preview, add the PostgreSQL service and set `APP_ENCRYPTION_KEY` under **Variables**, then `npm run dev`.
@@ -166,7 +166,7 @@ The `plenum` command puts the database, project files, service data and settings
 your passphrase. The one-command install adds it. Elsewhere, such as on a Coolify server, add it as root:
 
 ```sh
-curl -fsSL -o /usr/local/sbin/plenum https://raw.githubusercontent.com/gaspware/plenum/main/plenum.sh
+curl -fsSL -o /usr/local/sbin/plenum https://raw.githubusercontent.com/gaspware/phrenum/main/plenum.sh
 chmod 755 /usr/local/sbin/plenum
 ```
 
@@ -219,7 +219,7 @@ After the one-command install, run as root with the old version and the dump mad
 cd /opt/plenum && OLD=1.1.0
 sed -i "s/^PLENUM_VERSION=.*/PLENUM_VERSION=$OLD/" .env
 for f in docker-compose.yml docker-compose.images.yml; do
-  curl -fsSLO https://raw.githubusercontent.com/gaspware/plenum/v$OLD/$f
+  curl -fsSLO https://raw.githubusercontent.com/gaspware/phrenum/v$OLD/$f
 done
 docker compose stop web
 docker compose exec -T postgres dropdb -U plenum --force plenum

@@ -12,7 +12,7 @@
 # PLENUM_PASSPHRASE, and for restore PLENUM_DOMAIN and PLENUM_VERSION.
 set -eu
 
-REPO=gaspware/plenum
+REPO=gaspware/phrenum
 DIR=${PLENUM_DIR:-/opt/plenum}
 BACKUPS=${PLENUM_BACKUPS:-/var/backups/plenum}
 ETC=${PLENUM_ETC:-/etc/plenum}
