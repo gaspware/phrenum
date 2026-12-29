@@ -5,7 +5,7 @@ import pkg from "../../package.json";
 
 export type Release = { version: string; notes: string; url: string };
 
-const LATEST = "https://api.github.com/repos/gaspware/plenum/releases/latest";
+const LATEST = "https://api.github.com/repos/gaspware/phrenum/releases/latest";
 const RECHECK_MS = 6 * 60 * 60 * 1000;
 
 export const VERSION: string = pkg.version;

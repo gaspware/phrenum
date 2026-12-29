@@ -1,6 +1,6 @@
 # Installs or upgrades Phrenum for use on this computer, on Windows 11. In PowerShell run as administrator:
 #
-#   irm https://raw.githubusercontent.com/gaspware/plenum/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/gaspware/phrenum/main/install.ps1 | iex
 #
 # Phrenum runs in a WSL distribution of its own, named Phrenum, with Docker Engine inside it.
 # Keep this file ASCII. It is run with iex, so it must not call exit.
@@ -51,7 +51,7 @@ function Install-Phrenum {
     # Fails when some unit failed, which does not matter here.
     wsl.exe -d $distro -u root --exec systemctl is-system-running --wait | Out-Null
 
-    $script = "https://raw.githubusercontent.com/gaspware/plenum/$ref/install.sh"
+    $script = "https://raw.githubusercontent.com/gaspware/phrenum/$ref/install.sh"
     wsl.exe -d $distro -u root --exec sh -c "set -e; command -v curl >/dev/null || { apt-get update -q; apt-get install -y -q curl ca-certificates; }; curl -fsSL $script -o /root/install.sh; PLENUM_LOCAL=1 sh /root/install.sh"
     if ($LASTEXITCODE -ne 0) { throw 'Phrenum was not installed. See the messages above.' }
 

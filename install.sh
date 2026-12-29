@@ -1,17 +1,17 @@
 #!/bin/sh
 # Installs or upgrades Phrenum on a Linux server from the published images:
 #
-#   curl -fsSL https://raw.githubusercontent.com/gaspware/plenum/main/install.sh | sudo sh
+#   curl -fsSL https://raw.githubusercontent.com/gaspware/phrenum/main/install.sh | sudo sh
 #
 # For use on this computer only, at http://app.phrenum.localhost:3000 (install.ps1 does this in WSL):
 #
-#   curl -fsSL https://raw.githubusercontent.com/gaspware/plenum/main/install.sh | sudo PLENUM_LOCAL=1 sh
+#   curl -fsSL https://raw.githubusercontent.com/gaspware/phrenum/main/install.sh | sudo PLENUM_LOCAL=1 sh
 #
 # Safe to run again: settings and secrets are kept, and a newer release is installed.
 # Optional environment: PLENUM_DOMAIN, PLENUM_GITHUB_LOGIN, PLENUM_VERSION, PLENUM_DIR (/opt/plenum), PLENUM_LOCAL.
 set -eu
 
-REPO=gaspware/plenum
+REPO=gaspware/phrenum
 DIR=${PLENUM_DIR:-/opt/plenum}
 
 say() { printf '==> %s\n' "$*"; }

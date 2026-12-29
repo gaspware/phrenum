@@ -3,13 +3,13 @@
 # The published sandbox image has no Claude Code. To use that, build from source with CLAUDE_CODE=1.
 services:
   web:
-    image: ghcr.io/gaspware/plenum:${PLENUM_VERSION:?}
+    image: ghcr.io/gaspware/phrenum:${PLENUM_VERSION:?}
     environment:
       PLENUM_DEPLOY: images
-      SANDBOX_IMAGE: ghcr.io/gaspware/plenum-sandbox:${PLENUM_VERSION:?}
+      SANDBOX_IMAGE: ghcr.io/gaspware/phrenum-sandbox:${PLENUM_VERSION:?}
   egress:
-    image: ghcr.io/gaspware/plenum:${PLENUM_VERSION:?}
+    image: ghcr.io/gaspware/phrenum:${PLENUM_VERSION:?}
   socket-proxy:
-    image: ghcr.io/gaspware/plenum:${PLENUM_VERSION:?}
+    image: ghcr.io/gaspware/phrenum:${PLENUM_VERSION:?}
   sandbox-image:
-    image: ghcr.io/gaspware/plenum-sandbox:${PLENUM_VERSION:?}
+    image: ghcr.io/gaspware/phrenum-sandbox:${PLENUM_VERSION:?}

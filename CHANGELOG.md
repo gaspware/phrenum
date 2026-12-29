@@ -1,13 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (2026-12-29)
 
 - **Easier pull requests**: open one straight from the chat, pick the branch it goes into, start a second one while another is open, and keep working after a merge without a manual “Start fresh”. When someone else has pushed to your branch, you can get their commits.
+- **Git screens** are easier to read.
+- **Phones**: the chat gets more room.
+- **New look**: Gaspware colours and fonts.
 - **Faster chats**: a chat opens with its 10 latest messages (the older ones on request), streamed replies no longer resend themselves, and the code editor loads when a file is opened.
 - **Fewer tokens**: the scout’s model summarizes long chats, and old file writes are no longer resent.
 - **Memory**: sandboxes and terminal agents together stay within the server’s RAM (`SANDBOX_TOTAL_MEMORY_MB`).
 - **Stop everything** now also blocks review, guide and every other model call.
-- **Plenum is now Phrenum.** Only the name changes: `PLENUM_*` settings, `/opt/plenum`, `plenum.sh`, volumes, images and addresses stay, so upgrading works as before. On GitLab and Gitea, `@phrenum` and `@plenum` both work.
+- **Plenum is now Phrenum.** Only the name changes: `PLENUM_*` settings, `/opt/plenum`, `plenum.sh`, volumes and your own addresses stay, so upgrading works as before. The repository is now `gaspware/phrenum` and the published images are `ghcr.io/gaspware/phrenum` and `phrenum-sandbox`. On GitLab and Gitea, `@phrenum` and `@plenum` both work.
 
 - **Windows 11**: one PowerShell line installs Phrenum for use on that computer (`install.ps1`).
 - **A bigger editor**: highlighting for PHP, SQL, Java, Kotlin, Swift, C#, Rust and more; Tab indents, line wrap, text size and autosave; AI suggestions as you type (off by default) and “Change with AI” on a selection; outline and go to symbol; PHP code intelligence; undo single changes in the diff; picture preview, upload and download; maximise. PHP code intelligence needs a rebuilt sandbox image.
@@ -21,6 +24,8 @@
 - **Threads** (header button, or the threads tab): every task with its state, and the helpers of the running ones with what they do and cost. Tap to open, redirect or stop.
 - **Edit on the page** (Preview, Click to change): change an element’s text, colours and spacing and save them to the files, without a model.
 - **Record a bug** (chat): show the bug on your screen and say what is wrong; `/debug` gets timed pictures and your words.
+
+**Known issue**: the preview can stay white on a phone (seen on a Galaxy S22 Ultra in Samsung Browser). “Phone width” on a computer works. The cause is not known yet.
 
 ## 1.2.0 (2026-12-26)
 

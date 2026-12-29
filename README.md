@@ -7,13 +7,13 @@ Phrenum runs as a Compose stack: the web app, PostgreSQL, a Docker proxy and the
 To install on a Linux server with a domain pointing to it:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gaspware/plenum/main/install.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/gaspware/phrenum/main/install.sh | sudo sh
 ```
 
 To try it on a Windows 11 computer, for that computer only, run this in PowerShell as administrator (see [Windows](docs/install.md#windows-11-this-computer-only)):
 
 ```powershell
-irm https://raw.githubusercontent.com/gaspware/plenum/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/gaspware/phrenum/main/install.ps1 | iex
 ```
 
 To upgrade, roll back or install by hand, see [docs/install.md](docs/install.md). Changes are in [CHANGELOG.md](CHANGELOG.md).
@@ -51,7 +51,7 @@ For development: `npm ci`, then `npm run lint`, `npm run typecheck` and `npm tes
 
 ## Deploy on Coolify
 
-1. Create an application from the `gaspware/plenum` repository, branch `main`, with the **Docker Compose** build strategy and `/docker-compose.coolify.yml`. `main` is the latest release; to stay on one version line, see [Version branches](docs/install.md#version-branches).
+1. Create an application from the `gaspware/phrenum` repository, branch `main`, with the **Docker Compose** build strategy and `/docker-compose.coolify.yml`. `main` is the latest release; to stay on one version line, see [Version branches](docs/install.md#version-branches).
 2. Set the domain of the `web` service, such as `https://phrenum.example.com:3000`. Coolify's Traefik serves it with TLS. Give no other service a domain, and leave **Connect to predefined network** off.
    Under **Advanced > Build**, set **Build arguments** to **Managed manually in Dockerfile**. Otherwise Coolify's Dockerfile rewriting copies the web Dockerfile into the sandbox one and the build fails on `/package.json: not found`.
 3. Set the environment variables below.
@@ -263,7 +263,7 @@ Everyone signs in again afterwards. In Coolify, keep **Delete unused volumes** o
 
 Phrenum is an AI coding tool, and it's built with AI coding tools. Most of the code was written with Claude, with help from Cursor and local models, and most commits are made through Claude. Gaspware decides what gets built, tests it and is responsible for every release.
 
-Changes go through pull requests, and automated tests are run before a release. Found something wrong? Please [open an issue](https://github.com/gaspware/plenum/issues), or [report security problems privately](https://github.com/gaspware/plenum/security/advisories/new).
+Changes go through pull requests, and automated tests are run before a release. Found something wrong? Please [open an issue](https://github.com/gaspware/phrenum/issues), or [report security problems privately](https://github.com/gaspware/phrenum/security/advisories/new).
 
 ## License
 

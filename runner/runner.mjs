@@ -108,7 +108,7 @@ export async function prepareImage({ image, version }) {
   if (!/^(ghcr\.io\/gaspware\/)?plenum-sandbox(:[\w.-]+)?$/.test(image) || !/^[\w.-]+$/.test(version)) {
     throw new Error(`The server uses its own sandbox image, ${image}, which a runner cannot provide.`);
   }
-  const source = process.env.PLENUM_SANDBOX_IMAGE || `ghcr.io/gaspware/plenum-sandbox:${version}`;
+  const source = process.env.PLENUM_SANDBOX_IMAGE || `ghcr.io/gaspware/phrenum-sandbox:${version}`;
   const [, from, tag = "latest"] = /^(.*?)(?::([^/:]+))?$/.exec(source);
   const has = async (name) => (await docker("GET", `/images/${name}/json`, undefined, [404])).status === 200;
   if (!(await has(source))) {
