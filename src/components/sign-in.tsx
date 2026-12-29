@@ -17,6 +17,12 @@ export function Centered({ title, intro, children }: { title: string; intro: str
         <p className="text-muted-foreground">{intro}</p>
       </div>
       {children}
+      <a href="https://gaspware.dev" className="mx-auto" aria-label="Gaspware">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/gaspware-horizontal-on-light.svg" alt="" className="w-32 dark:hidden" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/gaspware-horizontal-on-dark.svg" alt="" className="hidden w-32 dark:block" />
+      </a>
     </main>
   );
 }
