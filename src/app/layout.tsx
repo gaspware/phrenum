@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 
 import { getLocale } from "@/lib/i18n/server";
 import { I18nProvider } from "@/lib/i18n/client";
@@ -8,6 +9,11 @@ import { SearchShortcut } from "@/components/search-shortcut";
 import { ServiceWorker } from "@/components/service-worker";
 
 import "./globals.css";
+
+const sourceSans = localFont({ src: "./fonts/SourceSans3-Variable.ttf", variable: "--font-source-sans", weight: "200 900" });
+const playfair = localFont({ src: "./fonts/PlayfairDisplay-Variable.ttf", variable: "--font-playfair", weight: "400 900" });
+
+export const viewport: Viewport = { themeColor: "#16121f" };
 
 export const metadata: Metadata = {
   title: { default: "Phrenum", template: "%s · Phrenum" },
@@ -29,7 +35,7 @@ dark.addEventListener("change", apply);
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();
   return (
-    <html lang={locale} className="h-full antialiased" suppressHydrationWarning>
+    <html lang={locale} className={`${sourceSans.variable} ${playfair.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

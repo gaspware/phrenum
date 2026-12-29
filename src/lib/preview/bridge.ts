@@ -85,7 +85,7 @@ export const bridgeScript = (appOrigin: string) => `(() => {
   const outline = (el) => {
     if (!box) {
       box = document.createElement("div");
-      box.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;border:2px solid #6366f1;background:rgba(99,102,241,.15);border-radius:3px";
+      box.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;border:2px solid #d04c4c;background:rgba(208,76,76,.15);border-radius:3px";
       document.documentElement.append(box);
     }
     const at = el.getBoundingClientRect();
