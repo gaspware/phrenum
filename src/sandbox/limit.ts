@@ -46,6 +46,28 @@ export function toStop(running: string[], max: number) {
   return free.slice(0, excess);
 }
 
+export class SandboxMemoryError extends SandboxLimitError {
+  constructor() {
+    super(0);
+    this.message = "The server's memory is taken up by busy sandboxes. Wait for a task to finish, or stop one.";
+  }
+}
+
+/** The least recently used of these to stop so that `adding` bytes more fit in `budget`. */
+export function toFree<T extends { key: string; memory: number }>(running: T[], adding: number, budget: number) {
+  let used = running.reduce((sum, c) => sum + c.memory, 0);
+  const free = running.filter((c) => !uses.has(c.key)).sort((a, b) => (lastUsed.get(a.key) ?? 0) - (lastUsed.get(b.key) ?? 0));
+  const stop: T[] = [];
+  for (const candidate of free) {
+    if (used + adding <= budget) break;
+    stop.push(candidate);
+    used -= candidate.memory;
+  }
+  // With nothing else left running it starts, however large: refusing would not free anything.
+  if (used + adding > budget && stop.length < running.length) throw new SandboxMemoryError();
+  return stop;
+}
+
 /** Unused for `ms`. One seen for the first time, as after a restart, starts its time now. */
 export function idle(running: string[], ms: number, now = Date.now()) {
   return running.filter((id) => {

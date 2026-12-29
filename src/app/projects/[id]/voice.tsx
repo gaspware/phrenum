@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "@/lib/i18n/client";
 import { Button } from "@/components/ui/button";
 
-type Recognition = {
+export type Recognition = {
   continuous: boolean;
   lang: string;
   onresult: (event: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void;
@@ -17,7 +17,7 @@ type Recognition = {
   stop: () => void;
 };
 
-const recognizer = () => {
+export const recognizer = () => {
   const scope = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
   return scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
 };

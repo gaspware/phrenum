@@ -1,6 +1,6 @@
 /**
- * How the preview origin learns who is asking. Plenum hands the browser a short-lived ticket, which the
- * preview server trades for its own cookie. Both carry the Plenum session, so signing out ends previews.
+ * How the preview origin learns who is asking. Phrenum hands the browser a short-lived ticket, which the
+ * preview server trades for its own cookie. Both carry the Phrenum session, so signing out ends previews.
  */
 import type { Db } from "@/db";
 import { hasAccess } from "@/lib/auth/access";

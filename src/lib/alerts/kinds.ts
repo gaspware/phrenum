@@ -3,7 +3,7 @@ import { msg } from "@/lib/i18n";
 export const CATEGORIES = {
   finished: { label: msg("A run finishes"), hint: msg("Including a pushed CI fix.") },
   failed: { label: msg("A run fails"), hint: msg("Errors, spent budgets, runs cut off by a restart, failed database backups, failed checks after an update and live apps that stop answering.") },
-  needsYou: { label: msg("Plenum needs you"), hint: msg("A plan to approve, a stuck agent, or CI repair giving up.") },
+  needsYou: { label: msg("Phrenum needs you"), hint: msg("A plan to approve, a stuck agent, or CI repair giving up.") },
 } as const;
 
 export type Category = keyof typeof CATEGORIES;

@@ -46,7 +46,7 @@ export function Environment({ projectId, image, services, android, docker }: Pro
       <label className="block">
         <T k="Sandbox image" />
         <select className={field} value={choice} onChange={(e) => setChoice(e.target.value)}>
-          <option value="">{tr("Plenum’s default: Node, Python, PHP 8.4, C/C++")}</option>
+          <option value="">{tr("Phrenum’s default: Node, Python, PHP 8.4, C/C++")}</option>
           {(android || image === ANDROID_IMAGE) && <option value={ANDROID_IMAGE}>{tr("Android apps (APK, AAB, Expo)")}</option>}
           {IMAGE_PRESETS.map((p) => <option key={p.image} value={p.image}>{p.label}</option>)}
           <option value={CUSTOM}>{tr("Another Docker image…")}</option>

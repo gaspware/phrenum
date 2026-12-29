@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 /** Server-sent events: the stored conversation, then live activity. */
 export async function GET(request: Request, { params }: RouteContext<"/api/projects/[id]/events">) {
   const own = await ownProject((await params).id, "editor");
-  const id = new URL(request.url).searchParams.get("conversation") ?? "";
+  const query = new URL(request.url).searchParams;
+  const id = query.get("conversation") ?? "";
   const conversation = own && id && (await findConversation(own.db, own.project.id, id));
   if (!own || !conversation) return new Response("Not found", { status: 404 });
   const session = (await cookies()).get(SESSION_COOKIE)!.value;
@@ -29,7 +30,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/proje
         const data = `data: ${JSON.stringify(message)}\n\n`;
         write("event" in message ? `id: ${message.event.id}\n${data}` : data);
       };
-      const unsubscribe = await subscribe(own.db, conversation.id, after, send);
+      const unsubscribe = await subscribe(own.db, conversation.id, after, send, { recent: !query.has("all") });
       await publishQueue(own.db, conversation.id);
       const heartbeat = setInterval(() => {
         write(": ping\n\n");

@@ -33,6 +33,7 @@ import { REMEMBER, remember } from "@/lib/memory";
 import { mayReach } from "@/lib/network/policy";
 import { canSearch, webFetch, webSearch } from "@/lib/web";
 import { createPlan, tickSteps, updatePlan } from "@/lib/plans";
+import { LIBRARY_TOOL, readItem } from "@/lib/library";
 import { readSkill, skillList, SKILL_TOOL } from "@/lib/skills";
 import type { Skill } from "@/lib/skills/rules";
 import { CODE_LEFT_OUT, planProblem, planSteps, withoutCode } from "@/lib/plans/rules";
@@ -83,10 +84,12 @@ export type RunContext = {
   skills?: Skill[];
   /** Files imported into the project. */
   documents?: string[];
+  /** Titles of the knowledge library items this project may read. */
+  library?: string[];
   saves: { count: number };
   /** Every agent runs on this model, to compare models. */
   model?: Target;
-  /** Takes the tasks marked simple. Set when the project lets Plenum choose. */
+  /** Takes the tasks marked simple. Set when the project lets Phrenum choose. */
   cheap?: Target;
   /** This thread's cheap model. */
   auto?: Target;
@@ -189,6 +192,7 @@ export async function runAgent(context: RunContext, slot: Slot, messages: ModelM
   const loader: ToolSet = {
     ...(!root && skills.length ? { skill: SKILL_TOOL } : {}),
     ...(context.documents?.length ? { document: DOCUMENT_TOOL } : {}),
+    ...(context.library?.length ? { library: LIBRARY_TOOL } : {}),
   };
   if (skills.length) instructions += `\n\n${skillList(skills, root)}`;
   const toolsNow = () => {
@@ -294,7 +298,7 @@ export async function runAgent(context: RunContext, slot: Slot, messages: ModelM
     let response;
     try {
       response = await callAgent(db, {
-        projectId, userId, runId, slot, target, pinned: Boolean(context.model),
+        projectId, userId, runId, slot, target, threadId: context.thread?.id, pinned: Boolean(context.model),
         fallback: cheap && { provider: agent.provider, model: agent.model, effort: agent.effort, fast: agent.fast },
         instructions,
         messages: trimResults(messages),
@@ -403,6 +407,7 @@ export async function runAgent(context: RunContext, slot: Slot, messages: ModelM
           output = `Saved ${made.path} (about $${made.costUsd.toFixed(3)}).`;
         } else if (toolName === "skill" && tools.skill) output = readSkill(skills, text(input, "name"));
         else if (toolName === "document" && tools.document) output = await readDocument(db, projectId, input);
+        else if (toolName === "library" && tools.library) output = await readItem(db, projectId, input);
         else if (external[toolName] && context.plugins?.has(toolName)) {
           output = await context.plugins.call(toolName, input, {
             sandbox: context.sandbox, checkout: context.workspace, signal, scrub: secrets.scrub,
@@ -504,7 +509,7 @@ export async function runAgent(context: RunContext, slot: Slot, messages: ModelM
       reminded = true;
       const reminder: ModelMessage[] = [{
         role: "user",
-        content: "[Plenum] No plan was saved. Save it with save_plan, in words and without code, or ask your question.",
+        content: "[Phrenum] No plan was saved. Save it with save_plan, in words and without code, or ask your question.",
       }];
       messages = [...messages, ...reminder];
       await appendHistory(db, conversationId, reminder);

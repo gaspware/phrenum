@@ -15,7 +15,7 @@ export function ThemeToggle({ label }: { label?: string }) {
     >
       <Moon aria-hidden className="dark:hidden" />
       <Sun aria-hidden className="hidden dark:block" />
-      {label && <span className="lg:hidden">{label}</span>}
+      {label && <span>{label}</span>}
     </Button>
   );
 }

@@ -10,7 +10,7 @@ import { isWorkbookPath, WORKBOOK_NOTICE } from "@/lib/files/vba";
 import { problem } from "@/lib/ui/problem";
 import { scoped } from "@/lib/ui/scope";
 
-import { GitMark } from "./git-marks";
+import { GitMark } from "./git-mark";
 
 type Node = Map<string, Node | null>;
 

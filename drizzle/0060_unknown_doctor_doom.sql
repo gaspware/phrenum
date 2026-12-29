@@ -1,0 +1,1 @@
+ALTER TABLE "project_variables" ADD COLUMN "reach" text;

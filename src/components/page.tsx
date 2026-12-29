@@ -56,10 +56,18 @@ export function Tabs({ label, current, links, sticky }: {
   );
 }
 
+/** What comes back from a project's live app. */
+export const appTabs = (tr: Translate, projectId: string) => [
+  [`/projects/${projectId}/reports`, tr("Reports")], [`/projects/${projectId}/visitors`, tr("Visitors")], [`/projects/${projectId}/ideas`, tr("Ideas")],
+] as const;
+
 /** The pages beside the project list. */
 export const homeTabs = (tr: Translate, waiting = 0) => [
-  ["/", tr("Projects")], ["/inbox", waiting ? tr("Inbox ({waiting})", { waiting }) : tr("Inbox")], ["/summary", tr("Summary")], ["/board", tr("Task board")], ["/chat", tr("Quick chat")], ["/apps", tr("Apps")],
+  ["/", tr("Projects")], ["/inbox", waiting ? tr("Inbox ({waiting})", { waiting }) : tr("Inbox")], ["/board", tr("Task board")], ["/chat", tr("Quick chat")], ["/apps", tr("Apps")],
 ] as const;
+
+/** What happened and what it cost. */
+export const HISTORY_PAGES = [["/audit", msg("Activity")], ["/usage", msg("Usage")]] as const;
 
 /** The owner's pages under Settings. */
 export const OWNER_PAGES = [["/settings", msg("General")], ["/backups", msg("Backups")], ["/server", msg("Server")]] as const;

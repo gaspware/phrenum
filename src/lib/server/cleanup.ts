@@ -1,5 +1,5 @@
 /**
- * Frees disk before it fills: rebuildable folders, then old Plenum images, then the files of idle tasks
+ * Frees disk before it fills: rebuildable folders, then old Phrenum images, then the files of idle tasks
  * whose work is all pushed. Stops as soon as enough is free.
  */
 import { and, eq, max } from "drizzle-orm";
@@ -94,7 +94,7 @@ export async function cleanUp(db: Db, { sandboxes, agents, free, maxRunning }: D
 
   if (await enough()) return;
   const images = await sandboxes.pruneImages();
-  if (images) await note(`Removed old Plenum images (${(images / GB).toFixed(1)} GB).`);
+  if (images) await note(`Removed old Phrenum images (${(images / GB).toFixed(1)} GB).`);
 
   for (const checkout of checkouts.filter((c) => c.kind !== "main")) {
     if (await enough()) return;

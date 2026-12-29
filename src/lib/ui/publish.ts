@@ -9,6 +9,10 @@ export type Status = {
   diverged: boolean;
   files: { path: string; status: string; from?: string }[];
   merging: boolean;
+  /** The branch still carries commits of a merged pull request. */
+  stale?: boolean;
+  /** The branch the checkout is on, when the work cannot be published from there. */
+  elsewhere?: string;
   commits: { sha: string; subject: string; date: string; pushed: boolean }[];
   baseBranch: string;
   branch: string;
@@ -23,7 +27,7 @@ export type NextStep = {
   step: number;
   headline: string;
   detail: string;
-  action: "ship" | "push" | "open" | "view" | "merge" | "fresh" | "finish" | null;
+  action: "ship" | "push" | "open" | "pull" | "move" | "view" | "merge" | "fresh" | "finish" | null;
   label: string;
 };
 
@@ -32,19 +36,24 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** What GitHub says about the open pull request, once it has been asked. */
 export type OpenPull = { checks: CheckState | null; mergeable: boolean | null; blocked: boolean };
 
-export function nextStep(status: Status, pull?: OpenPull): NextStep {
+export function nextStep(status: Status, pull?: OpenPull, forge = "GitHub"): NextStep {
   const { files, merging, diverged, unpushed, ahead, pushed, pullRequest, head, baseBranch } = status;
   const open = pullRequest?.state === "open";
   const merged = pullRequest?.state === "merged" && pullRequest.sha === head;
   const next = (step: number, headline: string, detail: string, action: NextStep["action"], label = "") =>
     ({ step, headline, detail, action, label });
 
+  if (status.elsewhere) {
+    return next(1, `Your work is on ${status.elsewhere}`,
+      "Phrenum publishes from a branch of the task's own. Move your commits and changes there; nothing is lost.",
+      "move", "Move to a task branch");
+  }
   if (merging) {
     return next(0, "A merge needs finishing", `Resolve the conflicts with ${baseBranch}, then finish the merge.`, "finish", "Finish merge");
   }
   if (diverged) {
-    return next(1, "GitHub has commits this task does not have",
-      "Someone else pushed to this branch. Start a new task to work from it, so nothing is overwritten.", null);
+    return next(1, `${forge} has commits this task does not have`,
+      "Someone else pushed to this branch. Get their commits, then push.", "pull", "Get their commits");
   }
   if (files.length) {
     return next(0, `${count(files.length, "file")} changed`,
@@ -71,7 +80,7 @@ export function nextStep(status: Status, pull?: OpenPull): NextStep {
   }
   if (open) {
     return next(3, `Pull request #${pullRequest.number} is ${pullRequest.draft ? "a draft" : "open"}`,
-      "Review and merge it on GitHub.", "view", "View pull request");
+      `Review and merge it on ${forge}.`, "view", "View pull request");
   }
   return next(2, "Ready for a pull request",
     pullRequest?.state === "closed" ? `Pull request #${pullRequest.number} was closed without merging.` : "Everything is pushed.",

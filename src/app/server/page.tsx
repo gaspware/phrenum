@@ -58,7 +58,7 @@ async function SelfCheck({ last }: { last: Maintenance["selfCheck"] }) {
       </div>
       <p className="text-muted-foreground text-sm">
         {last
-          ? tr("Plenum {version}, {a1}. Sign-in is checked for setup and reachability only.", { version: last.version, a1: when(last.at) })
+          ? tr("Phrenum {version}, {a1}. Sign-in is checked for setup and reachability only.", { version: last.version, a1: when(last.at) })
           : <T k={"Runs by itself about a minute after an update."} />}
       </p>
       {last && <CheckList checks={last.checks} />}
@@ -118,7 +118,7 @@ function Cleanup({ minFreeGb, log }: Pick<Maintenance, "minFreeGb" | "log">) {
     <Card className="space-y-3 text-sm">
       <h2 id="cleanup" className="font-semibold"><T k="Automatic cleanup" /></h2>
       <p className="text-muted-foreground">
-        <T k="When less than this is free, Plenum removes dependencies and builds, then old Plenum images, then the files of tasks idle for three days. It skips running work and anything not pushed." />
+        <T k="When less than this is free, Phrenum removes dependencies and builds, then old Phrenum images, then the files of tasks idle for three days. It skips running work and anything not pushed." />
       </p>
       <form method="post" action="/api/server" className="flex flex-wrap items-center gap-2">
         <label htmlFor="minFreeGb"><T k="Keep free (GB, 0 is off)" /></label>
@@ -208,7 +208,7 @@ export default async function Server({ searchParams }: PageProps<"/server">) {
         <Tabs label={tr("Settings pages")} current="/server" links={OWNER_PAGES} />
         {update ? (
           <Card className="border-warning space-y-3 text-sm">
-            <h2 id="update" className="font-semibold"><T k="Plenum {version} is available" v={{ version: update.version }} /></h2>
+            <h2 id="update" className="font-semibold"><T k="Phrenum {version} is available" v={{ version: update.version }} /></h2>
             <p className="text-muted-foreground"><T k="You run {VERSION}. Back up first." v={{ VERSION: VERSION }} /></p>
             <p>{steps ? <T k={steps.text} v={steps.values} /> : <T k="Then use Back up and upgrade below." />}</p>
             <p className="text-muted-foreground"><T k="Going back means restoring that backup: an older version cannot use the upgraded database." /></p>
@@ -220,7 +220,7 @@ export default async function Server({ searchParams }: PageProps<"/server">) {
               <a className="underline" href={update.url} target="_blank" rel="noreferrer"><T k="Release notes" /></a>
             </div>
           </Card>
-        ) : <p className="text-muted-foreground text-sm"><T k="Plenum {VERSION}" v={{ VERSION: VERSION }} /></p>}
+        ) : <p className="text-muted-foreground text-sm"><T k="Phrenum {VERSION}" v={{ VERSION: VERSION }} /></p>}
         <Card className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-semibold"><T k="Health" /></h2>

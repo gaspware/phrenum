@@ -29,7 +29,7 @@ export default async function SecurityPage({ searchParams }: PageProps<"/setting
     <>
       <AppHeader current="/settings" login={user.login} />
       <Page title={tr("Sign-in and security")} back={{ href: "/settings", label: tr("Settings") }}>
-        {error === "github" && <Alert><T k="That GitHub account is connected to another Plenum account, or you already have one." /></Alert>}
+        {error === "github" && <Alert><T k="That GitHub account is connected to another Phrenum account, or you already have one." /></Alert>}
         {githubSignIn() && (
           <Card className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span><span className="font-medium"><T k="GitHub" /></span> <span className="text-muted-foreground">{user.githubId === null ? <T k={"Not connected"} /> : user.login}</span></span>

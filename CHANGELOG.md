@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.3.0 (2026-12-29)
+
+- **Easier pull requests**: open one straight from the chat, pick the branch it goes into, start a second one while another is open, and keep working after a merge without a manual “Start fresh”. When someone else has pushed to your branch, you can get their commits.
+- **Git screens** are easier to read.
+- **Phones**: the chat gets more room.
+- **New look**: Gaspware colours and fonts.
+- **Faster chats**: a chat opens with its 10 latest messages (the older ones on request), streamed replies no longer resend themselves, and the code editor loads when a file is opened.
+- **Fewer tokens**: the scout’s model summarizes long chats, and old file writes are no longer resent.
+- **Memory**: sandboxes and terminal agents together stay within the server’s RAM (`SANDBOX_TOTAL_MEMORY_MB`).
+- **Stop everything** now also blocks review, guide and every other model call.
+- **Plenum is now Phrenum.** Only the name changes: `PLENUM_*` settings, `/opt/plenum`, `plenum.sh`, volumes and your own addresses stay, so upgrading works as before. The repository is now `gaspware/phrenum` and the published images are `ghcr.io/gaspware/phrenum` and `phrenum-sandbox`. On GitLab and Gitea, `@phrenum` and `@plenum` both work.
+
+- **Windows 11**: one PowerShell line installs Phrenum for use on that computer (`install.ps1`).
+- **A bigger editor**: highlighting for PHP, SQL, Java, Kotlin, Swift, C#, Rust and more; Tab indents, line wrap, text size and autosave; AI suggestions as you type (off by default) and “Change with AI” on a selection; outline and go to symbol; PHP code intelligence; undo single changes in the diff; picture preview, upload and download; maximise. PHP code intelligence needs a rebuilt sandbox image.
+- **A tidier project**: the tabs come in four groups (Code, App, Agents and your code host), and the header’s buttons are in one menu. Committing, pull requests and releases are under Ship only. An empty chat can start a new app from an idea.
+- **Launch kit** (Ship, Launch): checks the live page for search and sharing previews, icons, robots, sitemap and a privacy page, and hands what is missing to an agent.
+- **Visitors**: cookie-free daily counts from your apps (add `data-visits` to the report script), with suggestions.
+- **Ideas**: a public board where your apps’ users suggest and vote, moderated by you; an idea can become a task.
+- **Automations** (project settings): when the app reports an error or bug, CI fails, the live app goes down or a new issue arrives, Phrenum plans a fix or queues your task, up to a daily limit.
+- **Issue trackers** (project settings): open issues from Linear, Jira Cloud and Trello on the task board; queue the ones you want, with an optional comment back when done.
+- **Goals** (project tab): set a goal, a budget and a deadline; agents work through it in steps, report after each, and stop to ask when stuck.
+- **Threads** (header button, or the threads tab): every task with its state, and the helpers of the running ones with what they do and cost. Tap to open, redirect or stop.
+- **Edit on the page** (Preview, Click to change): change an element’s text, colours and spacing and save them to the files, without a model.
+- **Record a bug** (chat): show the bug on your screen and say what is wrong; `/debug` gets timed pictures and your words.
+
+**Known issue**: the preview can stay white on a phone (seen on a Galaxy S22 Ultra in Samsung Browser). “Phone width” on a computer works. The cause is not known yet.
+
 ## 1.2.0 (2026-12-26)
 
 - **Proton Lumo**: a model provider (Lumo API key) and, with `lumo` in `TERMINAL_AGENTS`, the Lumo Code terminal agent.

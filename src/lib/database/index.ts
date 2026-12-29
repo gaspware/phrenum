@@ -2,6 +2,7 @@
  * The database viewer. SQLite files are read by a script in the sandbox, PostgreSQL and MariaDB by
  * the client in their own service container. Everything read here is untrusted project content.
  */
+import { fromRows } from "@/lib/data-design";
 import { isServiceId, SERVICES } from "@/lib/environment/catalog";
 import { Sandboxes } from "@/sandbox";
 import { sandboxConfig } from "@/sandbox/config";
@@ -147,4 +148,31 @@ export async function changeRow(checkout: string, database: string, table: Table
 export async function query(checkout: string, database: string, sql: string) {
   const target = await open(checkout, database);
   return target.run(sql, MAX_ROWS);
+}
+
+const SCHEMA: Record<Engine, string> = {
+  sqlite: `SELECT m.name AS t, p.name, p.type, p."notnull", p.pk, f."table", f."to" FROM sqlite_master m
+    JOIN pragma_table_info(m.name) p LEFT JOIN pragma_foreign_key_list(m.name) f ON f."from" = p.name
+    WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY m.name, p.cid`,
+  postgres: `SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull::int,
+    COALESCE((a.attnum = ANY(p.conkey))::int, 0), r.relname, ra.attname
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+    LEFT JOIN pg_constraint p ON p.conrelid = c.oid AND p.contype = 'p'
+    LEFT JOIN pg_constraint f ON f.conrelid = c.oid AND f.contype = 'f' AND array_length(f.conkey, 1) = 1 AND f.conkey[1] = a.attnum
+    LEFT JOIN pg_class r ON r.oid = f.confrelid
+    LEFT JOIN pg_attribute ra ON ra.attrelid = f.confrelid AND ra.attnum = f.confkey[1]
+    WHERE c.relkind = 'r' ORDER BY c.relname, a.attnum`,
+  mariadb: `SELECT c.table_name, c.column_name, c.column_type, c.is_nullable = 'NO', c.column_key = 'PRI',
+    k.referenced_table_name, k.referenced_column_name FROM information_schema.columns c
+    LEFT JOIN information_schema.key_column_usage k ON k.table_schema = c.table_schema AND k.table_name = c.table_name
+      AND k.column_name = c.column_name AND k.referenced_table_name IS NOT NULL
+    WHERE c.table_schema = DATABASE() ORDER BY c.table_name, c.ordinal_position`,
+};
+
+/** The database's tables and relations, for the data designer. */
+export async function describeSchema(checkout: string, database: string) {
+  const target = await open(checkout, database);
+  const { rows } = await target.run(SCHEMA[target.engine], 5_000);
+  return { engine: target.engine, tables: fromRows(rows) };
 }

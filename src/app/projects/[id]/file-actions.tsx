@@ -16,16 +16,54 @@ type Kind = "create" | "mkdir" | "rename" | "delete";
 
 type Props = {
   projectId: string; scope: string; tabs: ReturnType<typeof useTabs>;
+  /** The files there are, so that an upload asks before replacing one. */
+  paths?: string[];
   /** Shows a new file in the editor. */
   onOpen: (path: string) => void;
 };
 
 /** The file tree's menu and dialog. Render `elements` once, anywhere in the window. */
-export function useFileActions({ projectId, scope, tabs, onOpen }: Props) {
+export function useFileActions({ projectId, scope, tabs, paths, onOpen }: Props) {
   const tr = useT();
   const [menu, setMenu] = useState<{ entry: Entry; x: number; y: number }>();
   const [asked, setAsked] = useState<{ kind: Kind; entry: Entry }>();
   const close = () => setAsked(undefined);
+
+  /** Where the chosen files go; "" is the top of the workspace. */
+  const folder = useRef("");
+  const picker = useRef<HTMLInputElement>(null);
+  const [failure, setFailure] = useState("");
+
+  function upload(into: string) {
+    setMenu(undefined);
+    setFailure("");
+    folder.current = into;
+    picker.current?.click();
+  }
+
+  async function send(files: File[]) {
+    for (const file of files) {
+      const path = folder.current ? `${folder.current}/${file.name}` : file.name;
+      if (paths?.includes(path) && !window.confirm(tr("Replace {path}?", { path }))) continue;
+      const form = new FormData();
+      form.set("path", path);
+      form.set("file", file);
+      const response = await fetch(scoped(`/api/projects/${projectId}/raw`, scope), { method: "POST", body: form }).catch(() => null);
+      if (!response?.ok) {
+        setFailure(`${file.name}: ${await problem(response, tr("Could not upload the file"))}`);
+        break;
+      }
+    }
+    window.dispatchEvent(new Event(FILES_CHANGED));
+  }
+
+  function download(path: string) {
+    setMenu(undefined);
+    const link = document.createElement("a");
+    link.href = scoped(`/api/projects/${projectId}/raw?path=${encodeURIComponent(path)}&download=1`, scope);
+    link.download = "";
+    link.click();
+  }
 
   function start(kind: Kind, entry: Entry) {
     setMenu(undefined);
@@ -53,18 +91,37 @@ export function useFileActions({ projectId, scope, tabs, onOpen }: Props) {
     onMenu: (entry: Entry, x: number, y: number) => setMenu({ entry, x, y }),
     /** For the buttons above the tree. */
     create: (kind: "create" | "mkdir") => start(kind, { path: "", folder: true }),
+    upload: () => upload(""),
     elements: (
       <>
-        {menu && <Menu {...menu} onPick={(kind) => start(kind, menu.entry)} onClose={() => setMenu(undefined)} />}
+        {menu && (
+          <Menu
+            {...menu} onPick={(kind) => start(kind, menu.entry)} onClose={() => setMenu(undefined)}
+            onUpload={() => upload(menu.entry.path)} onDownload={() => download(menu.entry.path)}
+          />
+        )}
+        <input
+          ref={picker} type="file" multiple hidden
+          onChange={(e) => { const files = [...e.target.files ?? []]; e.target.value = ""; void send(files); }}
+        />
+        {failure && (
+          <div role="alert" className="bg-popover text-destructive fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-md border p-2 text-sm shadow-lg">
+            {failure}
+            <button type="button" aria-label={tr("Close")} onClick={() => setFailure("")}>×</button>
+          </div>
+        )}
         {asked && <Ask {...asked} unsaved={tabs.unsavedIn(asked.entry.path)} apply={apply} onClose={close} />}
       </>
     ),
   };
 }
 
-type MenuProps = { entry: Entry; x: number; y: number; onPick: (kind: Kind) => void; onClose: () => void };
+type MenuProps = {
+  entry: Entry; x: number; y: number; onPick: (kind: Kind) => void; onClose: () => void;
+  onUpload: () => void; onDownload: () => void;
+};
 
-function Menu({ entry, x, y, onPick, onClose }: MenuProps) {
+function Menu({ entry, x, y, onPick, onClose, onUpload, onDownload }: MenuProps) {
   const tr = useT();
   const list = useRef<HTMLDivElement>(null);
   const items = () => [...(list.current?.querySelectorAll("button") ?? [])];
@@ -108,6 +165,8 @@ function Menu({ entry, x, y, onPick, onClose }: MenuProps) {
       >
         {entry.folder && item(tr("New file"), () => onPick("create"))}
         {entry.folder && item(tr("New folder"), () => onPick("mkdir"))}
+        {entry.folder && item(tr("Upload files"), onUpload)}
+        {!entry.folder && item(tr("Download"), onDownload)}
         {entry.path && item(tr("Rename or move"), () => onPick("rename"))}
         {entry.path && item(tr("Copy path"), () => {
           void navigator.clipboard.writeText(entry.path).catch(() => {});

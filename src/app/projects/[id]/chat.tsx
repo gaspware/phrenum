@@ -1,15 +1,17 @@
 "use client";
 
-import { Square } from "lucide-react";
+import { Lightbulb, Square } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { msg } from "@/lib/i18n";
 import { T, useT } from "@/lib/i18n/client";
 import { Display } from "@/components/display";
+import { Tip } from "@/components/tip";
 import { Button } from "@/components/ui/button";
-import { ASK_AI, FILES_CHANGED, OPEN_CONVERSATION, PREFILL } from "@/lib/files/signals";
+import { cn } from "@/lib/utils";
+import { ASK_AI, FILES_CHANGED, OPEN_CONVERSATION, PREFILL, START_IDEA } from "@/lib/files/signals";
 import type { Message, Partial, QueuedItem, StoredEvent } from "@/lib/runs/events";
 import type { Rewound } from "@/lib/runs/rewind";
 import { toolLabel } from "@/lib/ui/chat";
@@ -19,10 +21,13 @@ import { readStored, useStored, writeStored } from "@/lib/ui/stored";
 import { scoped } from "@/lib/ui/scope";
 import { takeShared } from "@/lib/share-target";
 import { parseCommand, withCommand, type Mode } from "@/lib/commands";
+import { MAX_IMAGES } from "@/lib/images/shared";
+import { describesApp, guessMode } from "@/lib/start-box";
 
 import { AttachButton, AttachmentTray, Thumbnail, useAttachments, useVision } from "./attachments";
 import { AlertPrompt } from "./alert-prompt";
 import { CompareStart } from "./compare";
+import { ChatUsage } from "./chat-usage";
 import { MemoryCard, useNotes } from "./memory-card";
 import { MentionButton, useMentions, type ProjectFiles } from "./mentions";
 import { MessageText, type FileLinks } from "./message";
@@ -30,9 +35,13 @@ import { Plans } from "./plans";
 import { ProofCard } from "./proof-card";
 import { Queue } from "./queue";
 import { useSavedPrompts } from "./saved-prompts";
+import { RecordBug } from "./record-bug";
+import { StartMode } from "./start-mode";
+import { Talk } from "./talk";
 import { VoiceButton } from "./voice";
+import { QuickPull } from "./quick-pull";
 import { RunChanges, useUndo } from "./run-changes";
-import { ThreadHeader, threadOf, threadsOf, ThreadRow } from "./threads";
+import { ThreadHeader, threadOf, threadsOf, ThreadRow, type ThreadRequest } from "./threads";
 import { RuleSuggestion } from "./rule-suggestion";
 
 const ENDED = { done: msg("Run finished."), failed: msg("Run failed."), stopped: msg("Run stopped.") };
@@ -58,6 +67,7 @@ type Props = {
   /** `provider/model`, for comparing two. */
   models: string[];
   /** Where the editor area's Plan tab wants the plan. */
+  threadRequest?: ThreadRequest;
   planTarget: HTMLElement | null;
   onPlanChange: (open: boolean) => void;
   onShowPlan: () => void;
@@ -92,10 +102,13 @@ function ShareButton({ projectId, conversationId }: { projectId: string; convers
   );
 }
 
-export function Chat({ owner, projectId, conversationId, scope, onStarted, hasModels, models, planTarget, onPlanChange, onShowPlan, onShowChanges, files, onOpenFile }: Props) {
+export function Chat({ owner, projectId, conversationId, scope, onStarted, hasModels, models, threadRequest, planTarget, onPlanChange, onShowPlan, onShowChanges, files, onOpenFile }: Props) {
   const tr = useT();
   const [events, setEvents] = useState<StoredEvent[]>([]);
-  const [partial, setPartial] = useState<Partial>(null);
+  const [stream] = useState(createStream);
+  /** Whether older turns were left out, and whether they have been asked for. */
+  const [earlier, setEarlier] = useState(false);
+  const [all, setAll] = useState(false);
   const [queued, setQueued] = useState<QueuedItem[]>([]);
   // Kept in the browser, so leaving the page does not lose a half-written message.
   const draftKey = `plenum:draft:${projectId}:${conversationId ?? "new"}`;
@@ -121,7 +134,13 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
   const running = events.findLast((e) => e.type === "status")?.status === "running";
   const undo = useUndo(projectId, scope, running);
   const memory = useNotes(projectId, events.findLast((e) => e.type === "memory")?.id);
-  const [openThread, setOpenThread] = useState<string>();
+  const requested = threadRequest?.conversationId === conversationId ? threadRequest : undefined;
+  const [openThread, setOpenThread] = useState(requested?.thread);
+  const [answered, setAnswered] = useState(threadRequest);
+  if (threadRequest !== answered) {
+    setAnswered(threadRequest);
+    if (requested) setOpenThread(requested.thread);
+  }
   const threads = threadsOf(events, running);
   const thread = openThread ? threads.get(openThread) : undefined;
   // What helpers did shows in their own threads.
@@ -134,7 +153,11 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
 
   useEffect(() => {
     if (!conversationId) return;
-    const source = new EventSource(`/api/projects/${projectId}/events?conversation=${conversationId}`);
+    const source = new EventSource(
+      `/api/projects/${projectId}/events?conversation=${conversationId}${all ? "&all=1" : ""}`,
+    );
+    // Asking for the older turns replays the chat, which raises no notice again.
+    if (all) live.current = false;
     // The browser reconnects by itself.
     source.onerror = () => setOffline(true);
     source.onopen = () => setOffline(false);
@@ -142,18 +165,27 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
       const message = JSON.parse(data) as Message;
       if ("queue" in message) {
         setQueued(message.queue);
+      } else if ("earlier" in message) {
+        setEarlier(message.earlier);
+      } else if ("more" in message) {
+        stream.add(message.more);
       } else if ("partial" in message) {
         // The server sends the streamed text only after the stored events.
         live.current = true;
-        setPartial(message.partial);
+        stream.set(message.partial);
       } else {
         const { event } = message;
         if (live.current && event.type === "status") setNotice(event.status === "running" ? "" : tr(ENDED[event.status]));
-        setEvents((all) => (all.some((e) => e.id === event.id) ? all : [...all, event]));
+        setEvents((list) => {
+          // In order but for the older turns, which arrive after the newer ones are shown.
+          if (!list.length || list.at(-1)!.id < event.id) return [...list, event];
+          if (list.some((e) => e.id === event.id)) return list;
+          return [...list, event].sort((a, b) => a.id - b.id);
+        });
       }
     };
     return () => source.close();
-  }, [projectId, conversationId, tr]);
+  }, [projectId, conversationId, tr, all, stream]);
 
   // The file browser reloads after anything that may have changed files.
   const changed = events.findLast((e) => e.type === "tool_result" || e.type === "status" || e.type === "undo")?.id;
@@ -161,21 +193,52 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
     if (changed) window.dispatchEvent(new Event(FILES_CHANGED));
   }, [changed]);
 
+  // What talking reads aloud once a run has ended.
+  const ended = events.findLast((e) => e.type === "status" && e.status !== "running");
+  const answer = events.findLast((e) => e.type === "text" && !threadOf(e) && e.id > (lastUser?.id ?? 0));
+  const reply = ended && !running && ended.id > (lastUser?.id ?? 0) ? {
+    id: ended.id,
+    text: openPlan ? tr("A plan is ready for you to look at.")
+      : ended.type === "status" && ended.status === "failed" ? tr("Run failed.")
+      : answer?.type === "text" ? answer.text : "",
+  } : undefined;
+
   const hasPlan = Boolean(openPlan);
   useEffect(() => onPlanChange(hasPlan), [hasPlan, onPlanChange]);
 
   useEffect(() => {
     if (follow.current) list.current?.scrollTo(0, list.current.scrollHeight);
-  }, [events, partial]);
+  }, [events]);
+
+  const followStream = useCallback(() => {
+    if (follow.current) list.current?.scrollTo(0, list.current.scrollHeight);
+  }, []);
 
   const stop = () => void fetch(scoped(`/api/projects/${projectId}/stop`, conversationId ?? ""), { method: "POST" });
   useShortcut("stop", () => running && stop());
-  useShortcut("planMode", () => {
-    const { mode, text } = parseCommand(draft);
-    setDraft(withCommand(mode === "plan" ? "implement" : "plan", text));
-  });
+  // What the start box does with the draft: a typed command, else the mode chosen for it, else Phrenum's pick.
+  const typed = parseCommand(draft);
+  const chosenKey = `${draftKey}:mode`;
+  const chosen = useStored(chosenKey, "") as Mode | "";
+  const setChosen = (mode: Mode | "") => writeStored(chosenKey, mode);
+  // A message to a thread, or added to a run, is not guessed at: it would be queued instead of read at once.
+  const picked = running || thread ? "implement" : guessMode(draft);
+  const mode = typed.mode !== "implement" ? typed.mode : chosen || picked;
+  /** Undefined goes back to Phrenum's pick. */
+  function choose(next: Mode | "") {
+    if (typed.mode !== "implement") setDraft(typed.text);
+    setChosen(next);
+  }
+  useShortcut("planMode", () => choose(mode === "plan" ? "" : "plan"));
 
   const empty = !draft.trim() && !attachments.images.length;
+
+  /** Moves the description from the message box to the design tab. */
+  function startIdea() {
+    window.dispatchEvent(new CustomEvent(START_IDEA, { detail: typed.text }));
+    setDraft("");
+    setChosen("");
+  }
 
   function send(event: FormEvent) {
     event.preventDefault();
@@ -189,9 +252,9 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
     if (thread) return tell();
     setSending(true);
     const extras = { images: images.map(({ name, data }) => ({ name, data })) };
-    const { mode, text } = parseCommand(draft);
-    if (await start(text, mode, extras, kind)) {
+    if (await start(typed.text, mode, extras, kind)) {
       setDraft("");
+      setChosen("");
       attachments.clear();
     }
     setSending(false);
@@ -310,6 +373,8 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
     const { text = "", mode, imageIds = [], from = 0 } = body;
     setEvents((all) => all.filter((e) => e.id < from));
     setDraft(withCommand(mode, draft.trim() ? `${text}\n\n${draft}` : text));
+    // Taken back as it was sent, not picked anew.
+    setChosen(mode);
     for (const id of imageIds) await attachAgain(id, "image");
     input.current?.focus();
   }
@@ -362,6 +427,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
   async function editQueued(item: QueuedItem) {
     if (!(await queueAction(item, "DELETE"))) return;
     setDraft(draft.trim() ? `${draft}\n\n${item.text}` : withCommand(item.mode, item.text));
+    if (!draft.trim()) setChosen(item.mode);
     for (const id of item.imageIds) await attachAgain(id, "image");
     input.current?.focus();
   }
@@ -374,6 +440,22 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
     input.current?.focus();
   }
 
+  /** Above the messages on wide screens. On a phone they scroll away with them, to leave the room to the chat. */
+  const actions = (className: string) => conversationId && (
+        <div className={cn("text-muted-foreground flex items-center justify-end gap-3 text-xs", className)}>
+          {owner && <ShareButton key={conversationId} projectId={projectId} conversationId={conversationId} />}
+          {!thread && !running && (
+            <button type="button" className="hover:text-foreground underline" onClick={() => {
+              if (earlier) setAll(true);
+              setReplay(replaying ? null : 1);
+            }}>
+              {replaying ? <T k={"Close replay"} /> : <T k={"Replay"} />}
+            </button>
+          )}
+          <a className="hover:text-foreground underline" href={`/api/projects/${projectId}/export?conversation=${conversationId}`}><T k="Export" /></a>
+        </div>
+  );
+
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-2" {...attachments.drop}>
       {attachments.dragging && (
@@ -381,17 +463,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
           <T k="Drop images to attach" />
         </div>
       )}
-      {conversationId && (
-        <div className="text-muted-foreground flex items-center justify-end gap-3 text-xs">
-          {owner && <ShareButton key={conversationId} projectId={projectId} conversationId={conversationId} />}
-          {!thread && !running && (
-            <button type="button" className="hover:text-foreground underline" onClick={() => setReplay(replaying ? null : 1)}>
-              {replaying ? <T k={"Close replay"} /> : <T k={"Replay"} />}
-            </button>
-          )}
-          <a className="hover:text-foreground underline" href={`/api/projects/${projectId}/export?conversation=${conversationId}`}><T k="Export" /></a>
-        </div>
-      )}
+      {actions("max-lg:hidden")}
       {thread && (
         <ThreadHeader
           thread={thread} onBack={() => setOpenThread(undefined)}
@@ -406,14 +478,19 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
         onScroll={({ currentTarget: el }) => {
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
           setAway(!follow.current);
+          if (earlier && el.scrollTop < 40) setAll(true);
         }}
       >
+        {conversationId && <li className="lg:hidden">{actions("")}</li>}
         {!conversationId && (
           <li className="space-y-2 text-sm">
-            <p className="font-semibold"><T k="What should Plenum do?" /></p>
+            <p className="font-semibold"><T k="What should Phrenum do?" /></p>
             <p className="text-muted-foreground">
-              <T k="Each task gets a branch and sandbox of its own, so you can start another while one runs. Describe a change or ask a question. Start with /plan to review a plan before any file changes." />
+              <T k="Each task gets a branch and sandbox of its own, so you can start another while one runs. Describe a change, a bug or a question. Phrenum picks how to handle it, and you can change that below the box." />
             </p>
+            <Button type="button" size="sm" className="h-auto w-full justify-start py-1.5 text-left whitespace-normal" onClick={startIdea}>
+              <Lightbulb aria-hidden /><T k="Build a new app from an idea" />
+            </Button>
             {EXAMPLES.map((example) => (
               <Button
                 key={example} type="button" variant="outline" size="sm"
@@ -423,6 +500,19 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
                 {tr(example)}
               </Button>
             ))}
+          </li>
+        )}
+        {earlier && !all && (
+          <li className="text-center">
+            <Button
+              type="button" size="sm" variant="ghost" className="text-muted-foreground h-6 px-2 text-xs"
+              onClick={() => {
+                follow.current = false;
+                setAll(true);
+              }}
+            >
+              <T k="Show earlier messages" />
+            </Button>
           </li>
         )}
         {shown.map((e, i) => {
@@ -493,8 +583,8 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
             );
           }
           const entry = e.type === "user" && e.mode && e.mode !== "implement"
-            ? <Entry key={e.id} event={{ ...e, text: withCommand(e.mode, e.text) }} files={links} />
-            : <Entry key={e.id} event={e} files={links} />;
+            ? <Entry settings={`/projects/${projectId}/settings`} key={e.id} event={{ ...e, text: withCommand(e.mode, e.text) }} files={links} />
+            : <Entry settings={`/projects/${projectId}/settings`} key={e.id} event={e} files={links} />;
           if (thread || running || (e.type !== "user" && e.type !== "text")) return entry;
           return <Fragment key={e.id}>{entry}<li>{branchButton(e.id)}</li></Fragment>;
         })}
@@ -505,12 +595,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
             </Button>
           </li>
         )}
-        {partial && !thread && (
-          <li className="text-sm">
-            <Who agent={partial.agent} model={partial.model} />
-            <MessageText text={partial.text} />
-          </li>
-        )}
+        {!thread && <Streaming stream={stream} onGrow={followStream} />}
         {running && <Working />}
       </ol>
       {replaying && (
@@ -539,6 +624,9 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
           <T k="Jump to latest" />
         </Button>
       )}
+      {owner && !thread && !running && !replaying && events.some((e) => e.type === "changes") && (
+        <QuickPull projectId={projectId} scope={scope} version={events.filter((e) => e.type === "changes").length} />
+      )}
       {offline && <p role="status" className="text-muted-foreground text-sm"><T k="Connection lost. Reconnecting…" /></p>}
       {running && <AlertPrompt />}
       {!hasModels && (
@@ -546,6 +634,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
           <T k="No models available. <0>Add a model key</0> to run agents." c={[<Link key="0" className="underline" href="/settings" />]} />
         </p>
       )}
+      {running && !thread && <Tip id="chat:running"><T k="While agents work, what you send is read at their next step. Queue holds it until the run is over." /></Tip>}
       {openPlan && (
         <Button type="button" variant="outline" onClick={onShowPlan}><T k="Review plan" /></Button>
       )}
@@ -569,10 +658,11 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
       {error && <p role="alert" className="text-destructive">{tr(error)}</p>}
       {!conversationId && models.length > 1 && (
         <CompareStart
-          projectId={projectId} models={models} draft={draft}
+          projectId={projectId} models={models} draft={typed.text} mode={mode}
           onStarted={(id) => {
             setDraft("");
-            window.dispatchEvent(new CustomEvent(OPEN_CONVERSATION, { detail: { id, title: draft.slice(0, 80) } }));
+            setChosen("");
+            window.dispatchEvent(new CustomEvent(OPEN_CONVERSATION, { detail: { id, title: typed.text.slice(0, 80) } }));
           }}
         />
       )}
@@ -598,7 +688,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
             required={!attachments.images.length} onPaste={attachments.onPaste}
             placeholder={thread
               ? tr("Write to this thread…")
-              : running ? tr("Add to this run…") : tr("Message Plenum. @ adds a file, / a command or saved prompt.")}
+              : running ? tr("Add to this run…") : tr("Say what you want. @ adds a file, / a command or saved prompt.")}
             {...mentions.inputProps}
             onKeyDown={(e) => {
               if (mentions.onKey(e) || prompts.onKey(e) || e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
@@ -606,15 +696,31 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
               if (e.shiftKey && running) void submit("next");
               else e.currentTarget.form?.requestSubmit();
             }}
-            className="block w-full resize-none border-0 bg-transparent! p-2 text-sm shadow-none! outline-none"
+            className="block w-full resize-none border-0 bg-transparent! p-2 text-sm shadow-none! outline-none max-lg:field-sizing-content max-lg:max-h-40 max-lg:min-h-10"
           />
         </div>
         <MentionButton onClick={mentions.start} />
         <AttachButton onPick={(files) => void attachments.add(files)} />
         <VoiceButton onText={(text) => setDraft(draft.trim() ? `${draft.trimEnd()} ${text}` : text)} onError={setError} />
-        <span className="text-muted-foreground mr-auto text-xs" title={tr("/plan: {label}", { label: SHORTCUTS.planMode.label })}>
-          {parseCommand(draft).mode !== "implement" && tr("/{mode}: nothing gets changed", { mode: parseCommand(draft).mode })}
-        </span>
+        {!thread && (
+          <Talk
+            projectId={projectId} lastEvent={events.at(-1)?.id ?? 0} reply={reply} onError={setError} onStop={stop}
+            onSend={(text) => start(text, running ? "implement" : guessMode(text), {}, running ? "steer" : undefined)}
+          />
+        )}
+        {!thread && (
+          <RecordBug
+            room={MAX_IMAGES - attachments.images.length} onError={setError}
+            // Into the box and unsent: the user sees the pictures before anything leaves the browser.
+            onRecorded={(files, report) => {
+              setDraft(withCommand("debug", [parseCommand(draft).text.trim(), report].filter(Boolean).join("\n\n")));
+              void attachments.add(files);
+            }}
+          />
+        )}
+        {thread ? <span className="mr-auto" /> : (
+          <StartMode mode={mode} picked={picked} auto={!chosen && typed.mode === "implement"} onChoose={choose} onIdea={!thread && !running && describesApp(typed.text) ? startIdea : undefined} />
+        )}
         {running && !thread ? (
           // Together, so that they wrap as one row in a narrow panel.
           <div className="flex gap-2">
@@ -639,6 +745,7 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
           <Button type="submit" title={tr("Send (Ctrl/⌘+Enter)")} disabled={sending || attachments.busy || blind}>{sending ? <T k={"Sending…"} /> : <T k={"Send"} />}</Button>
         )}
       </form>
+      {conversationId && <ChatUsage projectId={projectId} conversationId={conversationId} changed={`${events.length}:${running}`} />}
     </div>
   );
 }
@@ -646,6 +753,37 @@ export function Chat({ owner, projectId, conversationId, scope, onStarted, hasMo
 const Who = ({ agent, model }: { agent: string; model: string }) => (
   <p className="text-muted-foreground mb-1 text-xs"><span className="text-foreground font-medium">{agent}</span> · {model}</p>
 );
+
+/** The message being streamed, outside React state so that only it is drawn again as it grows. */
+function createStream() {
+  let value: Partial = null;
+  const listeners = new Set<() => void>();
+  const set = (next: Partial) => {
+    value = next;
+    for (const listener of listeners) listener();
+  };
+  return {
+    get: () => value,
+    set,
+    add: (text: string) => value && set({ ...value, text: value.text + text }),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+function Streaming({ stream, onGrow }: { stream: ReturnType<typeof createStream>; onGrow: () => void }) {
+  const partial = useSyncExternalStore(stream.subscribe, stream.get, () => null);
+  useEffect(onGrow, [partial, onGrow]);
+  if (!partial) return null;
+  return (
+    <li className="text-sm">
+      <Who agent={partial.agent} model={partial.model} />
+      <MessageText text={partial.text} />
+    </li>
+  );
+}
 
 const Steered = () => <p className="text-muted-foreground mb-1 text-xs"><T k="Added during the run" /></p>;
 
@@ -703,7 +841,7 @@ function Working() {
   );
 }
 
-function Entry({ event, files }: { event: StoredEvent; files?: FileLinks }) {
+function Entry({ event, files, settings }: { event: StoredEvent; files?: FileLinks; settings?: string }) {
   const tr = useT();
   switch (event.type) {
     case "user":
@@ -734,7 +872,14 @@ function Entry({ event, files }: { event: StoredEvent; files?: FileLinks }) {
         </li>
       );
     case "notice":
-      return <li role="status" className={event.failed ? "text-destructive text-sm" : "text-sm italic"}>{event.text}</li>;
+      return (
+        <li role="status" className={event.failed ? "text-destructive text-sm" : "text-sm italic"}>
+          {event.text}
+          {settings && event.failed && /^Run stopped: .* in project settings /.test(event.text) && (
+            <> <Link className="underline" href={settings}><T k="Open limits" /></Link></>
+          )}
+        </li>
+      );
     case "status":
       return event.status === "stopped" ? <li className="text-sm italic"><T k="Stopped." /></li> : null;
     case "undo":

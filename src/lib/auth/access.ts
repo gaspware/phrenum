@@ -18,7 +18,7 @@ async function listed(db: Db, { provider, externalId, login }: Account, github: 
   return Boolean(approved);
 }
 
-/** Whether an existing user may still use Plenum. */
+/** Whether an existing user may still use Phrenum. */
 export async function hasAccess(
   db: Db, user: Pick<User, "id" | "githubId" | "login" | "role" | "invited">, allowed: Set<string>,
 ) {

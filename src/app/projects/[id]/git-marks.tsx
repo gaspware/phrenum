@@ -6,22 +6,6 @@ import { Chunk, unifiedMergeView } from "@codemirror/merge";
 import { RangeSet, StateField, Text, type Extension } from "@codemirror/state";
 import { gutter, GutterMarker } from "@codemirror/view";
 
-import type { Mark } from "@/lib/files/git";
-
-const NAMES: Record<Mark, [string, string]> = {
-  M: [msg("Modified"), "text-amber-700 dark:text-amber-400"],
-  R: [msg("Renamed"), "text-sky-700 dark:text-sky-400"],
-  A: [msg("Added"), "text-green-700 dark:text-green-400"],
-  U: [msg("Untracked"), "text-green-700 dark:text-green-400"],
-  D: [msg("Deleted"), "text-red-700 dark:text-red-400"],
-  "!": [msg("Conflict"), "text-red-700 dark:text-red-400"],
-};
-
-export function GitMark({ mark }: { mark: Mark }) {
-  const [name, color] = NAMES[mark];
-  return <span title={browserT(name)} aria-label={browserT(name)} role="img" className={`shrink-0 px-1 font-mono text-xs ${color}`}>{mark}</span>;
-}
-
 const SINCE = { added: msg("Added since the last commit"), modified: msg("Modified since the last commit"), deleted: msg("Deleted since the last commit") };
 
 class Bar extends GutterMarker {
@@ -70,10 +54,26 @@ function changedLines(original: Text): Extension {
   return [field, gutter({ class: "cm-git-gutter", markers: (view) => view.state.field(field).marks })];
 }
 
+/** Each change in the diff can be undone by itself; there is nothing to accept. */
+function undoButton(type: "accept" | "reject", action: (event: MouseEvent) => void) {
+  const button = document.createElement("button");
+  if (type === "accept") {
+    button.hidden = true;
+    return button;
+  }
+  button.type = "button";
+  button.name = "reject";
+  button.textContent = browserT(msg("Undo change"));
+  button.onmousedown = action;
+  // For the keyboard.
+  button.onclick = (event) => event.detail === 0 && action(event);
+  return button;
+}
+
 /** The gutter markers, or the whole diff with removed lines shown in place. */
 export function gitExtension(committed: string, diff: boolean): Extension {
   const original = Text.of(committed.split(/\r\n|\r|\n/));
   return diff
-    ? unifiedMergeView({ original, mergeControls: false, collapseUnchanged: { margin: 3, minSize: 4 } })
+    ? unifiedMergeView({ original, mergeControls: undoButton, collapseUnchanged: { margin: 3, minSize: 4 } })
     : changedLines(original);
 }

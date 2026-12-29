@@ -93,7 +93,7 @@ export function gitlabApp(supply: () => Promise<string>): ForgeApp {
     async findPullRequest(token, repository, branch): Promise<PullRequest | null> {
       const [pull] = await branchPulls(token, repository, branch);
       return pull ? {
-        url: pull.web_url, number: pull.iid, state: state(pull.state), draft: Boolean(pull.draft), sha: pull.sha,
+        url: pull.web_url, base: pull.target_branch, number: pull.iid, state: state(pull.state), draft: Boolean(pull.draft), sha: pull.sha,
       } : null;
     },
     async createPullRequest(token, repository, { head, base, title, body }) {
@@ -136,8 +136,8 @@ export function gitlabApp(supply: () => Promise<string>): ForgeApp {
       })));
     },
 
-    // There is no app to mention. People write @plenum, and Plenum answers as the connected user.
-    appSlug: async () => "plenum",
+    // There is no app to mention. People write @phrenum (or the older @plenum), and Phrenum answers as the connected user.
+    appSlug: async () => "phrenum",
     async getPull(token, repository, number) {
       const pull = await request(`${project(repository)}/merge_requests/${number}`, token);
       return { branch: pull.source_branch, fork: pull.source_project_id !== pull.target_project_id };

@@ -2,6 +2,7 @@
  * Starts and stops runs. A checkout has at most one active run (the database enforces it), and
  * no more runs are active than sandboxes may run.
  */
+import { designNotes } from "@/lib/studio/rules";
 import { and, desc, eq } from "drizzle-orm";
 
 import type { Db } from "@/db";
@@ -24,6 +25,9 @@ import { ChangesError } from "@/lib/changes";
 import { checkDone, NotDoneError, type Verdict } from "@/lib/done/check";
 import { comparePages } from "@/lib/done/compare";
 import { anyRule, describeRules, RETRIES, type DoneRules } from "@/lib/done/rules";
+import { getCredential } from "@/lib/agents/keys";
+import { getAgentSlots } from "@/lib/agents/slots";
+import { isLocalProvider } from "@/lib/local/shared";
 import { LocalUnavailableError } from "@/lib/local/relay";
 import { openMcp } from "@/lib/mcp";
 import { openPlugins, uniqueByName } from "@/lib/plugins";
@@ -36,6 +40,8 @@ import {
 } from "@/lib/repositories";
 import { findImages, imageInfo, imageReference, saveImages, type Upload } from "@/lib/images";
 import { MAX_IMAGES } from "@/lib/images/shared";
+import { libraryList, libraryTitles } from "@/lib/library";
+import { packRules, packSkills } from "@/lib/packs";
 import { loadSkills } from "@/lib/skills";
 import { findMentions, MAX_MENTIONS } from "@/lib/ui/file-mentions";
 import { projectEnv } from "@/lib/variables";
@@ -47,7 +53,7 @@ import { Sandboxes } from "@/sandbox";
 import { RunnerError, runnerOf } from "@/sandbox/placement";
 import { membersMayRun } from "@/lib/projects/sharing";
 import { connected } from "@/lib/runners/hub";
-import { sandboxConfig } from "@/sandbox/config";
+import { taskLimit } from "@/sandbox/memory";
 import { markBusy } from "@/sandbox/limit";
 
 import { newTeam, runLead, type RunContext } from "./agent";
@@ -125,7 +131,7 @@ function claim(
   return held;
 }
 
-export const atCapacity = () => [...active.values()].filter((c) => c.run).length >= sandboxConfig().maxRunning;
+export const atCapacity = () => [...active.values()].filter((c) => c.run).length >= taskLimit();
 
 const runningOf = (ownerId: string) => [...active.values()].filter((c) => c.run && c.ownerId === ownerId).length;
 
@@ -186,7 +192,7 @@ export async function findConversation(db: Db, projectId: string, id?: string) {
 
 export class TerminalProjectError extends Error {
   constructor() {
-    super("This is a terminal project. Plenum's agents do not run in it.");
+    super("This is a terminal project. Phrenum's agents do not run in it.");
     this.name = "TerminalProjectError";
   }
 }
@@ -318,8 +324,15 @@ async function execute(context: RunContext, message: string, { after, quiet, clo
         context.steps = { count: 0 };
       }
     }
+    // Summarizing needs no strong model: the scout's does it, and the orchestrator's if that one fails.
+    const slots = await getAgentSlots(db, projectId, userId);
+    const [lead, scout] = ["orchestrator", "scout"].map((slot) => slots.find((s) => s.slot === slot)!);
+    const cheaper = !context.model && !isLocalProvider(scout.provider) && await getCredential(db, userId, scout.provider);
+    const target = ({ provider, model, effort, fast }: typeof lead) => ({ provider, model, effort, fast });
     const summarizer = { projectId, userId, runId, slot: "orchestrator" as const, abortSignal: signal, onWait: waitNotice(context),
-      target: context.model, pinned: Boolean(context.model),
+      target: context.model ?? (cheaper ? target(scout) : undefined),
+      fallback: cheaper ? target(lead) : undefined,
+      pinned: Boolean(context.model),
     };
     if (await compactHistory(db, conversationId, summarizer, context.client)) {
       await emit(db, conversationId, { type: "notice", text: "Older messages were summarized to save tokens." });
@@ -342,18 +355,23 @@ async function execute(context: RunContext, message: string, { after, quiet, clo
       context.environment = [context.environment, repositoriesNote(project.repository, repositories)].filter(Boolean).join("\n\n");
     }
     context.documents = await listDocuments(db, projectId);
+    // A stranger's text must not get to quote the owner's library.
+    context.library = context.untrusted ? [] : await libraryTitles(db, projectId);
     context.notes = [
       await accountRules(db, project.userId),
+      designNotes(project.studio.design),
       context.documents.length ? documentList(context.documents) : undefined,
+      context.library.length ? libraryList(context.library) : undefined,
+      packRules(project.practicePacks),
       await notePrompt(db, projectId),
     ].filter(Boolean).join("\n\n") || undefined;
-    context.skills = await loadSkills(db, sandbox, workspace, userId);
+    // The user's own and the repository's come first, and keep a shared name.
+    context.skills = uniqueByName([...await loadSkills(db, sandbox, workspace, userId), ...packSkills(project.practicePacks)]);
     context.customAgents = await listCustomAgents(db, userId);
     if (!context.model) context.cheap = await cheapModel(db, projectId, userId);
     if (!context.untrusted) {
       context.mcp = await openMcp(db, projectId);
       context.plugins = await openPlugins(db, projectId);
-      // The user's own and the repository's come first, and keep a shared name.
       context.skills = uniqueByName([...context.skills, ...context.plugins.skills]);
       context.customAgents = uniqueByName([...context.customAgents, ...context.plugins.agents]);
     }
@@ -432,7 +450,7 @@ async function meetRules(context: RunContext, checkpoint: Checkpoint, rules: Don
     await emit(db, conversationId, { type: "notice", text: `Not done yet, trying again (${attempt + 1} of ${RETRIES}):\n${list}` });
     await appendHistory(db, conversationId, [{
       role: "user",
-      content: `Plenum checked the definition of done, and the task does not meet it yet:\n${list}\n\n` +
+      content: `Phrenum checked the definition of done, and the task does not meet it yet:\n${list}\n\n` +
         "Fix this. Do not delete, skip or weaken tests, and do not get around a check. " +
         "If it cannot be done, say why.",
     }]);

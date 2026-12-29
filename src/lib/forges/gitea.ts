@@ -77,7 +77,7 @@ export function giteaApp(supply: () => Promise<string>): ForgeApp {
     async findPullRequest(token, repository, branch): Promise<PullRequest | null> {
       const [pull] = await branchPulls(token, repository, branch);
       return pull ? {
-        url: pull.html_url, number: pull.number, state: pull.merged ? "merged" : pull.state,
+        url: pull.html_url, base: pull.base?.ref, number: pull.number, state: pull.merged ? "merged" : pull.state,
         draft: pullSummary(pull).draft, sha: pull.head.sha,
       } : null;
     },
@@ -106,8 +106,8 @@ export function giteaApp(supply: () => Promise<string>): ForgeApp {
       return Promise.all(failed.map(async (job) => ({ name: job.name as string, log: await jobLog(token, repository, job.id) })));
     },
 
-    // There is no app to mention. People write @plenum, and Plenum answers as the connected user.
-    appSlug: async () => "plenum",
+    // There is no app to mention. People write @phrenum (or the older @plenum), and Phrenum answers as the connected user.
+    appSlug: async () => "phrenum",
     async getPull(token, repository, number) {
       const { head } = await request(`/repos/${repository}/pulls/${number}`, token);
       return { branch: head.ref, fork: head.repo?.full_name !== repository };

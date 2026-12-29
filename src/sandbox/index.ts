@@ -14,7 +14,8 @@ import {
 } from "./environment";
 import * as sandboxUse from "./limit";
 import { createNetwork, removeNetwork } from "./egress";
-import { dockerFor, machines, RunnerError } from "./placement";
+import { makeRoom } from "./memory";
+import { dockerFor, machines, runnerOf, RunnerError } from "./placement";
 import { withWriteLock } from "./lock";
 import { ANDROID_IMAGE, DOCKER_ENV, serviceEnv } from "@/lib/environment/catalog";
 import { allowsDocker } from "@/lib/runners/hub";
@@ -69,6 +70,7 @@ const SERVERS = "/usr/local/lib/plenum/ts/node_modules/.bin";
 export const LANGUAGE_SERVERS = {
   typescript: [`${SERVERS}/tsc`, "--lsp", "--stdio"],
   python: [`${SERVERS}/pyright-langserver`, "--stdio"],
+  php: ["/usr/local/lib/plenum/phpactor", "language-server"],
 };
 export type LanguageServer = keyof typeof LANGUAGE_SERVERS;
 /** Each server's processes carry their own mark, so one can be stopped without the other. */
@@ -176,12 +178,16 @@ export class Sandboxes {
       // Found before the lock: a computer that is away must not hold up the others.
       const docker = await this.on(projectId);
       // A build takes most of a small server's memory, so idle sandboxes make way for it.
-      const max = (await environmentOf(projectId)).image === ANDROID_IMAGE ? 1 : this.config.maxRunning;
+      const android = (await environmentOf(projectId)).image === ANDROID_IMAGE;
+      const max = android ? 1 : this.config.maxRunning;
       await withWriteLock("admission", async () => {
         // The limit is each computer's own.
         const running = await this.runningOn(docker);
         if (!running.includes(projectId.toLowerCase())) {
           for (const id of sandboxUse.toStop(running, max)) await this.stopOn(docker, id);
+          if (this.server || !(await runnerOf(projectId))) {
+            await makeRoom(docker, android ? androidConfig().memoryBytes : this.config.memoryBytes);
+          }
         }
         await this.create(docker, projectId);
       });
@@ -221,7 +227,7 @@ export class Sandboxes {
     return sizes;
   }
 
-  /** Removes old builds of Plenum's own images, left untagged by upgrades. Null when Docker may not be asked. */
+  /** Removes old builds of Phrenum's own images, left untagged by upgrades. Null when Docker may not be asked. */
   async pruneImages(): Promise<number | null> {
     const filters = encodeURIComponent(JSON.stringify({ dangling: ["true"], label: ["plenum.image=1"] }));
     const result = await new Docker(this.config.dockerHost).call<{ SpaceReclaimed?: number }>("POST", `/images/prune?filters=${filters}`)

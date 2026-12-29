@@ -1,8 +1,8 @@
-// Runs Plenum's sandboxes on this computer. It connects out to the Plenum server, so no port is
+// Runs Phrenum's sandboxes on this computer. It connects out to the Phrenum server, so no port is
 // opened here, and carries the server's Docker requests to a local copy of the Docker allowlist
 // (docker-proxy/proxy.mjs): the server can do what sandboxes need and nothing else.
 //
-// PLENUM_URL and PLENUM_RUNNER_TOKEN come from Plenum's settings.
+// PLENUM_URL and PLENUM_RUNNER_TOKEN come from Phrenum's settings.
 import { connect } from "node:net";
 import { request } from "node:http";
 import { hostname } from "node:os";
@@ -108,7 +108,7 @@ export async function prepareImage({ image, version }) {
   if (!/^(ghcr\.io\/gaspware\/)?plenum-sandbox(:[\w.-]+)?$/.test(image) || !/^[\w.-]+$/.test(version)) {
     throw new Error(`The server uses its own sandbox image, ${image}, which a runner cannot provide.`);
   }
-  const source = process.env.PLENUM_SANDBOX_IMAGE || `ghcr.io/gaspware/plenum-sandbox:${version}`;
+  const source = process.env.PLENUM_SANDBOX_IMAGE || `ghcr.io/gaspware/phrenum-sandbox:${version}`;
   const [, from, tag = "latest"] = /^(.*?)(?::([^/:]+))?$/.exec(source);
   const has = async (name) => (await docker("GET", `/images/${name}/json`, undefined, [404])).status === 200;
   if (!(await has(source))) {

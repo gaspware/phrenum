@@ -7,7 +7,7 @@ export function KindPicker() {
       <legend><T k="Project type" /></legend>
       <label className="flex items-start gap-2">
         <input type="radio" name="kind" value="plenum" defaultChecked className="mt-0.5 size-4" />
-        <span><T k="Plenum <0>· chat and agents with your model keys</0>" c={[<span key="0" className="text-muted-foreground" />]} /></span>
+        <span><T k="Phrenum <0>· chat and agents with your model keys</0>" c={[<span key="0" className="text-muted-foreground" />]} /></span>
       </label>
       <label className="flex items-start gap-2">
         <input type="radio" name="kind" value="terminal" className="mt-0.5 size-4" />

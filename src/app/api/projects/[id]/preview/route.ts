@@ -43,7 +43,7 @@ export async function POST(request: Request, { params }: Context) {
       const command = typeof body.command === "string" ? body.command.trim() : "";
       if (!command || command.length > MAX_PREVIEW_COMMAND) return new Response(msg("Enter a command."), { status: 400 });
       if (!validPort(body.port)) return new Response(msg("The port must be between 1024 and 65535."), { status: 400 });
-      const { env } = await projectEnv(own.db, own.project.id);
+      const { env } = await projectEnv(own.db, own.project.id, { preview: true });
       await startPreview(own.db, new Sandboxes(), own.project, command, body.port, env);
     } else {
       return new Response("Invalid action", { status: 400 });

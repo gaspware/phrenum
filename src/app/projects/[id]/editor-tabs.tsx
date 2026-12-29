@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { T, useT } from "@/lib/i18n/client";
@@ -9,10 +10,17 @@ import { SHORTCUTS, useShortcut } from "@/lib/ui/shortcuts";
 import { useStored, writeStored } from "@/lib/ui/stored";
 import { closeTab, moveTabs, NO_TABS, openTab, splitTabs, tabLabels, within, type Tabs } from "@/lib/ui/tabs";
 
-import { Editor, type Reveal } from "./editor";
-import { GitMark } from "./git-marks";
+import type { Reveal } from "./editor";
+import { SettingsMenu } from "./editor-settings";
+import { GitMark } from "./git-mark";
 import { Problems } from "./problems";
 import type { Place } from "./search";
+
+/** Loaded when the first file is opened: the editor and its languages are large. */
+const Editor = dynamic(() => import("./editor").then((m) => m.Editor), {
+  ssr: false,
+  loading: () => <p className="text-muted-foreground p-2 text-sm"><T k="Loading…" /></p>,
+});
 
 /**
  * The open files of one checkout, remembered in this browser. Once this window has changed them or
@@ -169,6 +177,7 @@ export function EditorTabs({ projectId, scope, tabs, onAsk, status }: Props) {
           <T k="Split" />
         </button>
       )}
+      <SettingsMenu />
       </div>
       <div className={`flex min-h-0 flex-1 flex-col gap-2 ${side ? "@2xl:flex-row" : ""}`}>
       {tabs.mounted.map((path) => (

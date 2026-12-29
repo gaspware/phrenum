@@ -12,7 +12,7 @@ import { listSharedProjects } from "@/lib/projects/sharing";
 import { Receive } from "./receive";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = async () => ({ title: (await getT())(msg("Shared with Plenum")) });
+export const generateMetadata = async () => ({ title: (await getT())(msg("Shared with Phrenum")) });
 
 export default async function ReceivePage() {
   const tr = await getT();

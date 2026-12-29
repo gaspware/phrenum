@@ -71,6 +71,8 @@ export interface PublishClient extends GitHubAppClient {
 
 export type PullRequest = {
   url: string;
+  /** The branch it merges into. */
+  base?: string;
   number: number;
   state: "open" | "merged" | "closed";
   draft: boolean;
@@ -135,7 +137,7 @@ export async function api(path: string, token: string, init: { method?: string; 
     headers: {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,
-      "User-Agent": "Plenum",
+      "User-Agent": "Phrenum",
     },
   });
   if (response.status === 401) throw new GitHubAuthError(msg("GitHub rejected the token"));
@@ -167,7 +169,7 @@ async function installationToken(installationId: number, repositoryId: number, p
 function appToken() {
   const { GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY } = process.env;
   if (!GITHUB_APP_ID || !GITHUB_APP_PRIVATE_KEY) {
-    throw new GitHubConfigError(msg("Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, then restart Plenum."));
+    throw new GitHubConfigError(msg("Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, then restart Phrenum."));
   }
   return appJwt(GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY);
 }
@@ -203,7 +205,7 @@ export async function jobLog(repository: string, jobId: number, token: string) {
   // The redirect to the log's storage drops the Authorization header.
   const response = await fetch(`https://api.github.com/repos/${repository}/actions/jobs/${jobId}/logs`, {
     signal: AbortSignal.timeout(30_000),
-    headers: { Authorization: `Bearer ${token}`, "User-Agent": "Plenum" },
+    headers: { Authorization: `Bearer ${token}`, "User-Agent": "Phrenum" },
   });
   return response.ok ? (await response.text()).slice(-6_000) : "";
 }
@@ -356,6 +358,7 @@ export const githubApp: PublishClient & CiClient & IssueClient & BranchClient & 
     const [pull] = await api(`/repos/${repository}/pulls?state=all&sort=created&direction=desc&head=${head}`, userToken);
     return pull ? {
       url: pull.html_url,
+      base: pull.base?.ref,
       number: pull.number,
       state: pull.merged_at ? "merged" : pull.state,
       draft: Boolean(pull.draft),

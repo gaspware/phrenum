@@ -18,7 +18,7 @@ export async function findPlan(db: Db, projectId: string, id: string) {
 }
 
 export async function createPlan(
-  db: Db, projectId: string, conversationId: string, title: string, content: string,
+  db: Db, projectId: string, conversationId: string | null, title: string, content: string,
 ) {
   const [plan] = await db.insert(plans)
     .values({ projectId, conversationId, title: title.trim().slice(0, MAX_PLAN_TITLE), content }).returning();

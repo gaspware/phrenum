@@ -1,13 +1,17 @@
 #!/bin/sh
-# Installs or upgrades Plenum on a Linux server from the published images:
+# Installs or upgrades Phrenum on a Linux server from the published images:
 #
-#   curl -fsSL https://raw.githubusercontent.com/gaspware/plenum/main/install.sh | sudo sh
+#   curl -fsSL https://raw.githubusercontent.com/gaspware/phrenum/main/install.sh | sudo sh
+#
+# For use on this computer only, at http://app.phrenum.localhost:3000 (install.ps1 does this in WSL):
+#
+#   curl -fsSL https://raw.githubusercontent.com/gaspware/phrenum/main/install.sh | sudo PLENUM_LOCAL=1 sh
 #
 # Safe to run again: settings and secrets are kept, and a newer release is installed.
-# Optional environment: PLENUM_DOMAIN, PLENUM_GITHUB_LOGIN, PLENUM_VERSION, PLENUM_DIR (/opt/plenum).
+# Optional environment: PLENUM_DOMAIN, PLENUM_GITHUB_LOGIN, PLENUM_VERSION, PLENUM_DIR (/opt/plenum), PLENUM_LOCAL.
 set -eu
 
-REPO=gaspware/plenum
+REPO=gaspware/phrenum
 DIR=${PLENUM_DIR:-/opt/plenum}
 
 say() { printf '==> %s\n' "$*"; }
@@ -33,7 +37,7 @@ ask() {
 }
 
 check_server() {
-  [ "$(uname -s)" = Linux ] || die "Plenum installs on Linux only."
+  [ "$(uname -s)" = Linux ] || die "Phrenum installs on Linux only."
   [ "$(id -u)" = 0 ] || die "Run as root, for example with sudo."
   case $(uname -m) in x86_64|aarch64|arm64) ;; *) die "Only x86-64 and arm64 are published." ;; esac
   command -v systemctl >/dev/null || die "systemd is needed to keep the sandbox firewall in place. See docs/install.md to install by hand."
@@ -47,6 +51,19 @@ check_server() {
   docker compose version >/dev/null 2>&1 || die "Docker Compose is missing. Install the docker-compose-plugin package."
   docker info >/dev/null 2>&1 || systemctl start docker || die "Docker is not running."
   command -v iptables >/dev/null || die "Install iptables first."
+}
+
+# Under WSL the resolver has a private address, which the firewall keeps sandboxes away from.
+local_dns() {
+  [ "${PLENUM_LOCAL:-}" = 1 ] && grep -qi microsoft /proc/version || return 0
+  ! docker info -f '{{.OperatingSystem}}' | grep -q 'Docker Desktop' ||
+    die "Turn off Docker Desktop's WSL integration for this distribution. The sandbox firewall cannot protect it."
+  [ ! -f /etc/docker/daemon.json ] || return 0
+  say "Giving containers public DNS servers (1.1.1.1, 8.8.8.8)"
+  mkdir -p /etc/docker
+  printf '{ "dns": ["1.1.1.1", "8.8.8.8"] }\n' > /etc/docker/daemon.json
+  chmod 644 /etc/docker/daemon.json
+  systemctl restart docker || die "Docker did not restart: journalctl -u docker"
 }
 
 latest_version() {
@@ -66,19 +83,23 @@ download() {
 }
 
 configure() {
-  # A new .env over an old database would lock Plenum out of it.
+  # A new .env over an old database would lock Phrenum out of it.
   if docker volume inspect plenum_postgres-data >/dev/null 2>&1; then
-    die "A Plenum database already exists (volume plenum_postgres-data) but $DIR/.env does not. Restore .env, or see docs/install.md."
+    die "A Phrenum database already exists (volume plenum_postgres-data) but $DIR/.env does not. Restore .env, or see docs/install.md."
   fi
   domain=${PLENUM_DOMAIN:-}
-  if [ -z "$domain" ]; then
-    ask "Domain that points to this server (such as plenum.example.com)"
+  url=
+  login=${PLENUM_GITHUB_LOGIN:-}
+  if [ "${PLENUM_LOCAL:-}" = 1 ]; then
+    domain=app.phrenum.localhost
+    url=http://$domain:3000
+  elif [ -z "$domain" ]; then
+    ask "Domain that points to this server (such as phrenum.example.com)"
     domain=$answer
   fi
   printf '%s' "$domain" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$' ||
     die "Give the domain alone, without https://. Without a terminal, set PLENUM_DOMAIN."
-  login=${PLENUM_GITHUB_LOGIN:-}
-  if [ -z "$login" ]; then
+  if [ -z "$login" ] && [ "${PLENUM_LOCAL:-}" != 1 ]; then
     ask "Your GitHub login (Enter to use an email account instead)"
     login=$answer
   fi
@@ -88,7 +109,7 @@ configure() {
 COMPOSE_PROJECT_NAME=plenum
 COMPOSE_FILE=docker-compose.yml:docker-compose.images.yml:compose.override.yml
 DOMAIN=$domain
-APP_URL=https://$domain
+APP_URL=${url:-https://$domain}
 POSTGRES_PASSWORD=$password
 DATABASE_URL=postgres://plenum:$password@postgres:5432/plenum
 APP_ENCRYPTION_KEY=$key
@@ -99,12 +120,25 @@ GITHUB_APP_CLIENT_SECRET=
 GITHUB_APP_PRIVATE_KEY=
 GITHUB_APP_WEBHOOK_SECRET=
 EOF
+  # The preview needs a hostname of its own, on the same site for its cookie to reach the frame.
+  [ "${PLENUM_LOCAL:-}" != 1 ] || put PREVIEW_URL http://preview.phrenum.localhost:3001
 }
 
 write_proxy() {
   [ -f "$DIR/compose.override.yml" ] && return
+  if [ "${PLENUM_LOCAL:-}" = 1 ]; then
+    cat > "$DIR/compose.override.yml" <<'EOF'
+# This computer only. Yours to change: the installer does not overwrite it.
+services:
+  web:
+    ports: ["127.0.0.1:3000:3000", "127.0.0.1:3001:3001"]
+    # So that Phrenum reaches its own APP_URL.
+    extra_hosts: ["app.phrenum.localhost:127.0.0.1"]
+EOF
+    return
+  fi
   cat > "$DIR/compose.override.yml" <<'EOF'
-# HTTPS in front of Plenum. Yours to change: the installer does not overwrite it.
+# HTTPS in front of Phrenum. Yours to change: the installer does not overwrite it.
 services:
   proxy:
     image: caddy:2
@@ -123,7 +157,7 @@ install_firewall() {
   install -m 755 "$DIR/sandbox/firewall.sh" /usr/local/sbin/plenum-firewall
   cat > /etc/systemd/system/plenum-firewall.service <<'EOF'
 [Unit]
-Description=Plenum sandbox firewall
+Description=Phrenum sandbox firewall
 After=docker.service
 Requires=docker.service
 PartOf=docker.service
@@ -160,6 +194,7 @@ backup_database() {
 
 main() {
   check_server
+  local_dns
   umask 077
   mkdir -p "$DIR"
   DIR=$(cd "$DIR" && pwd)
@@ -171,7 +206,7 @@ main() {
   version=${version#v}
   printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die "Not a release version: $version"
   if [ -n "$old" ] && [ "$(printf '%s\n%s\n' "$old" "$version" | sort -V | head -n 1)" != "$old" ]; then
-    die "Plenum $old is installed. Going back to $version needs its database backup: see Roll back in docs/install.md."
+    die "Phrenum $old is installed. Going back to $version needs its database backup: see Roll back in docs/install.md."
   fi
 
   download
@@ -179,7 +214,7 @@ main() {
   write_proxy
 
   # Pull with the new files before anything that is running changes.
-  say "Downloading Plenum $version"
+  say "Downloading Phrenum $version"
   (cd "$DIR" && PLENUM_VERSION=$version docker compose --project-directory "$DIR" \
     -f .new/docker-compose.yml -f .new/docker-compose.images.yml -f compose.override.yml pull --quiet) ||
     die "Could not download the images. Nothing was changed."
@@ -195,13 +230,13 @@ main() {
 
   install_firewall
 
-  say "Starting Plenum $version"
+  say "Starting Phrenum $version"
   (cd "$DIR" && docker compose up -d --no-build --wait) ||
-    die "Plenum did not start. See: cd $DIR && docker compose logs"
+    die "Phrenum did not start. See: cd $DIR && docker compose logs"
 
   install_command
 
-  say "Plenum $version is running at $(setting APP_URL)"
+  say "Phrenum $version is running at $(setting APP_URL)"
   code=$(cd "$DIR" && docker compose logs web 2>/dev/null | grep 'Setup code:' | tail -n 1 | sed 's/.*Setup code: //')
   [ -z "$code" ] || say "Open $(setting APP_URL)/setup and use the setup code $code"
   say "Keep a copy of APP_ENCRYPTION_KEY from $DIR/.env off this server."

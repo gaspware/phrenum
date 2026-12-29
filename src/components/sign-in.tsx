@@ -17,6 +17,12 @@ export function Centered({ title, intro, children }: { title: string; intro: str
         <p className="text-muted-foreground">{intro}</p>
       </div>
       {children}
+      <a href="https://gaspware.dev" className="mx-auto" aria-label="Gaspware">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/gaspware-horizontal-on-light.svg" alt="" className="w-32 dark:hidden" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/gaspware-horizontal-on-dark.svg" alt="" className="hidden w-32 dark:block" />
+      </a>
     </main>
   );
 }
@@ -50,7 +56,7 @@ const errors: Record<string, string> = {
 export async function SignIn({ error }: { error?: string }) {
   const tr = await getT();
   return (
-    <Centered title={tr("Plenum")} intro={tr("A self-hosted coding agent by Gaspware.")}>
+    <Centered title={tr("Phrenum")} intro={tr("A self-hosted coding agent by Gaspware.")}>
       {error && errors[error] && <Alert>{tr(errors[error])}</Alert>}
       <Card className="space-y-4 p-5 sm:p-6">
       <div className="flex flex-col gap-2">

@@ -27,9 +27,13 @@ export const LANGUAGES: Record<string, string> = {
   ts: "typescript", mts: "typescript", cts: "typescript", tsx: "typescriptreact",
   js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "javascriptreact",
   py: "python", pyi: "python",
+  php: "php",
 };
 const languageOf = (path: string) => LANGUAGES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()];
-const serverOf = (path: string): LanguageServer => (languageOf(path) === "python" ? "python" : "typescript");
+const serverOf = (path: string): LanguageServer => {
+  const language = languageOf(path);
+  return language === "python" || language === "php" ? language : "typescript";
+};
 
 export class MissingServerError extends Error {
   constructor() {
@@ -159,6 +163,7 @@ async function start(sandbox: LspSandbox, checkout: string, server: LanguageServ
         hover: { contentFormat: ["plaintext"] },
         completion: { completionItem: { snippetSupport: false, documentationFormat: ["plaintext"] } },
         diagnostic: {},
+        documentSymbol: { hierarchicalDocumentSymbolSupport: true },
       },
     },
   });
@@ -173,9 +178,9 @@ async function start(sandbox: LspSandbox, checkout: string, server: LanguageServ
 }
 
 /** Sources, their settings and installed package lists. */
-const LIST = `find . \\( -name .git -o -name node_modules -o -name .next -o -name .venv -o -name venv -o -name __pycache__ \\) -prune -o -type f \\( \
+const LIST = `find . \\( -name .git -o -name node_modules -o -name .next -o -name .venv -o -name venv -o -name __pycache__ -o -name vendor \\) -prune -o -type f \\( \
 -name '*.[cm]ts' -o -name '*.[cm]js' -o -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' -o -name '*.json' \
--o -name '*.py' -o -name '*.pyi' -o -name '*.toml' \\) \
+-o -name '*.py' -o -name '*.pyi' -o -name '*.toml' -o -name '*.php' -o -name 'composer.lock' \\) \
 -printf '%P\\0%T@\\0' | head -z -n 40000`;
 
 /**
@@ -225,7 +230,7 @@ function sync(session: Session, path: string, text: string) {
   }
 }
 
-export const KINDS = ["completion", "hover", "diagnostics", "definition", "references", "rename"] as const;
+export const KINDS = ["completion", "hover", "diagnostics", "definition", "references", "rename", "symbols"] as const;
 
 export type Question = {
   kind: (typeof KINDS)[number];
@@ -240,6 +245,7 @@ export type Question = {
 
 export type Completion = { label: string; kind?: number; detail?: string };
 export type Diagnostic = { start: Position; end: Position; severity: number; message: string };
+export type Symbol = { name: string; kind: number; depth: number; line: number; character: number; length: number };
 export type Location = { path: string; line: number; character: number; length: number; preview?: string };
 
 type Range = { start: Position; end: Position };
@@ -262,6 +268,46 @@ function locations(result: unknown) {
     found.push({ path, ...start, length: stop.line === start.line ? stop.character - start.character : 0 });
   }
   return { locations: found, outside: all.length > 0 && !found.length };
+}
+
+type ServerSymbol = {
+  name?: unknown; kind?: number; selectionRange?: Range; location?: { range: Range }; children?: ServerSymbol[];
+};
+
+/** The file's outline, flattened in order with how deep each entry sits. */
+export function outline(result: unknown) {
+  const found: Symbol[] = [];
+  function add(items: ServerSymbol[], depth: number) {
+    for (const item of items) {
+      if (found.length >= 1000) return;
+      const range = item.selectionRange ?? item.location?.range;
+      const name = string(item.name, 200);
+      if (!range || !name) continue;
+      const start = position(range.start);
+      const stop = position(range.end);
+      found.push({ name, kind: item.kind ?? 0, depth, ...start, length: stop.line === start.line ? stop.character - start.character : 0 });
+      // Variables and constants inside a function or method are its locals, which only get in the way.
+      const inFunction = item.kind === 6 || item.kind === 9 || item.kind === 12;
+      const children = Array.isArray(item.children) ? item.children : [];
+      if (depth < 8) add(children.filter((c) => !inFunction || (c.kind !== 13 && c.kind !== 14)), depth + 1);
+    }
+  }
+  if (Array.isArray(result)) add(result as ServerSymbol[], 0);
+  return found;
+}
+
+/** PHP's server reports errors on its own schedule, so PHP itself checks the editor's text. */
+async function lintPhp(session: Session, text: string) {
+  const encoded = Buffer.from(text).toString("base64");
+  // One argument cannot be longer than this.
+  if (encoded.length > 120_000) return [];
+  const { stdout } = await session.sandbox.exec(session.checkout, [
+    "sh", "-c", 'printf %s "$1" | base64 -d | php -d display_errors=stdout -l', "sh", encoded,
+  ]);
+  const found = /^(?:PHP )?(?:Parse|Fatal) error:\s+(.*) in .* on line (\d+)/m.exec(stdout.toString());
+  if (!found) return [];
+  const line = Number(found[2]) - 1;
+  return [{ start: { line, character: 0 }, end: { line, character: 1000 }, severity: 1, message: found[1].slice(0, 1000) }];
 }
 
 /** Adds the line each location is on, to tell references apart. */
@@ -354,7 +400,11 @@ export function ask(sandbox: LspSandbox, checkout: string, question: Question) {
         .filter((part) => typeof part === "string").join("\n\n");
       return { text: text.slice(0, 4000) };
     }
+    if (question.kind === "symbols") {
+      return { symbols: outline(await request(session, "textDocument/documentSymbol", document)) };
+    }
     if (question.kind === "diagnostics") {
+      if (session.server === "php") return { diagnostics: await lintPhp(session, question.text) };
       const result = (await request(session, "textDocument/diagnostic", document)) as
         { items?: { range: Range; severity?: number; message?: unknown }[] } | null;
       return {

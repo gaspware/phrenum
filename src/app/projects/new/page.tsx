@@ -33,7 +33,7 @@ export const generateMetadata = async () => ({ title: (await getT())(msg("New pr
 const errors: Record<string, string> = {
   repository: msg("That repository is not available to you."),
   branch: msg("Enter a valid branch name."),
-  "default-branch": msg("Plenum does not push to the default branch. Start a new branch from it instead."),
+  "default-branch": msg("Phrenum does not push to the default branch. Start a new branch from it instead."),
   "branch-exists": msg("That branch already exists. Pick it in the Branch list, or use another name."),
   "missing-branch": msg("That branch does not exist in the repository."),
   clone: msg("Could not clone the repository. Check that Docker is running on the server. The server log has the reason."),
@@ -78,7 +78,7 @@ export default async function NewProject({ searchParams }: PageProps<"/projects/
   try {
     if (!other) installUrl = `https://github.com/apps/${await githubApp.appSlug()}/installations/new`;
   } catch (e) {
-    if (e instanceof GitHubConfigError) message = e.message;
+    if (e instanceof GitHubConfigError) message = tr(e.message);
   }
   // An email account with no code host yet: say what to do, not which GitHub variables are missing.
   const noHost = forge === "github" && user.githubId === null;
@@ -94,7 +94,7 @@ export default async function NewProject({ searchParams }: PageProps<"/projects/
       {!message && !noHost && repositories.length === 0 && !other && (
         <Card className="space-y-3 text-sm">
           <h2 className="text-base font-semibold"><T k="No repositories yet" /></h2>
-          <p><T k="Plenum only sees repositories where your GitHub App is installed." /></p>
+          <p><T k="Phrenum only sees repositories where your GitHub App is installed." /></p>
           <p>
             <T k="For an organization’s repositories, the app must be public. A private app can only be installed on the account that owns it. Change this under the app’s settings, in Advanced." />
           </p>
@@ -112,7 +112,7 @@ export default async function NewProject({ searchParams }: PageProps<"/projects/
   return (
     <>
       <AppHeader login={user.login} />
-      <Page title={tr("New project")} intro={tr("Pick a repository or create one. Plenum clones it and works there.")}>
+      <Page title={tr("New project")} intro={tr("Pick a repository or create one. Phrenum clones it and works there.")}>
         {noModels && (
           <Alert>
             <T k="<0>No models available.</0> You can create the project, but agents cannot run until you <1>add a model key</1>." c={[<strong key="0" />, <Link key="1" className="underline" href="/settings" />]} />
@@ -124,7 +124,7 @@ export default async function NewProject({ searchParams }: PageProps<"/projects/
             <p><T k="Projects live in a GitHub, GitLab or Gitea repository." /></p>
             {githubSignIn()
               ? <Button asChild><a href="/api/auth/login"><T k="Connect GitHub" /></a></Button>
-              : <p><T k="Set up GitHub, GitLab or Gitea on the server (see docs/install.md), then restart Plenum." /></p>}
+              : <p><T k="Set up GitHub, GitLab or Gitea on the server (see docs/install.md), then restart Phrenum." /></p>}
             {(forgeConfig("gitlab") || forgeConfig("gitea")) && (
               <p className="text-muted-foreground">
                 <T k="GitLab and Gitea are connected in <0>Settings</0>." c={[<Link key="0" className="underline" href="/settings#connections" />]} />

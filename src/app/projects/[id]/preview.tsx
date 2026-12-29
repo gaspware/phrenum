@@ -7,12 +7,14 @@ import { msg } from "@/lib/i18n";
 import { T, useT } from "@/lib/i18n/client";
 import { Button } from "@/components/ui/button";
 import { ASK_AI } from "@/lib/files/signals";
+import { readEditable, type Editable } from "@/lib/preview/edit";
 import { changeRequest, readPicked, type Picked } from "@/lib/preview/pick";
 import type { PreviewState } from "@/lib/preview/process";
 import { problem } from "@/lib/ui/problem";
 import { useStored, writeStored } from "@/lib/ui/stored";
 import { cn } from "@/lib/utils";
 import { scoped } from "@/lib/ui/scope";
+import { EditElement } from "./edit-element";
 import { TestLinks } from "./test-links";
 import { VoiceButton } from "./voice";
 
@@ -50,7 +52,8 @@ export function Preview({ projectId, scope, active, canAsk }: Props) {
   const [frame, setFrame] = useState({ key: 0, from: "/" });
   /** `picking` waits for a click in the preview; then `picked` waits for the user's words. */
   const [picking, setPicking] = useState(false);
-  const [picked, setPicked] = useState<{ element: Picked; path: string }>();
+  const [picked, setPicked] = useState<{ element: Picked; path: string; editable: Editable | null }>();
+  const [editingElement, setEditingElement] = useState(false);
   const [wanted, setWanted] = useState("");
   const [sent, setSent] = useState(false);
   const [phone, setPhone] = useState<{ url: string; qr: string }>();
@@ -94,7 +97,8 @@ export function Preview({ projectId, scope, active, canAsk }: Props) {
       if (event.data?.plenum === "pick-cancelled") setPicking(false);
       const element = event.data?.plenum === "picked" && readPicked(event.data.element);
       if (element) {
-        setPicked({ element, path });
+        setPicked({ element, path, editable: readEditable(event.data.edit) });
+        setEditingElement(false);
         setPicking(false);
         for (const f of iframes.current) f.contentWindow?.postMessage({ plenum: "pick-cancel" }, event.origin);
       }
@@ -131,10 +135,15 @@ export function Preview({ projectId, scope, active, canAsk }: Props) {
     event?.preventDefault();
     void act({ action: "start", command: commandValue, port: Number(portValue) });
   };
-  const send = (plenum: "back" | "forward" | "reload" | "pick" | "pick-cancel") =>
-    status?.origin && iframes.current.forEach((f) => f.contentWindow?.postMessage({ plenum }, status.origin!));
+  const send = (plenum: "back" | "forward" | "reload" | "pick" | "pick-cancel" | "try" | "untry", more?: object) =>
+    status?.origin && iframes.current.forEach((f) => f.contentWindow?.postMessage({ plenum, ...more }, status.origin!));
   const reload = () => setFrame((f) => ({ key: f.key + 1, from: path }));
+  function drop() {
+    send("untry");
+    setPicked(undefined);
+  }
   function pick() {
+    send("untry");
     send(picking ? "pick-cancel" : "pick");
     setPicking(!picking);
     setPicked(undefined);
@@ -161,7 +170,7 @@ export function Preview({ projectId, scope, active, canAsk }: Props) {
     return (
       <div className="max-w-prose space-y-3 text-sm">
         <h2 className="text-base font-semibold"><T k="Set up the live preview" /></h2>
-        <p><T k="See your app beside the chat. It runs on its own address, so its code can’t touch Plenum." /></p>
+        <p><T k="See your app beside the chat. It runs on its own address, so its code can’t touch Phrenum." /></p>
         <ol className="list-decimal space-y-1 pl-5">
           <li><T k="Add a DNS record for a second hostname, such as <0>preview.your-domain</0>." c={[<code key="0" />]} /></li>
           <li><T k="In Coolify, add it as a second domain of <0>web</0>: <1>https://preview.your-domain:3001</1>." c={[<code key="0" />, <code key="1" />]} /></li>
@@ -187,7 +196,7 @@ export function Preview({ projectId, scope, active, canAsk }: Props) {
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto">
       {(live || state === "starting") && (
         <div className="flex flex-wrap items-center gap-1">
           <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={tr("Back")} title={tr("Back")} disabled={!live} onClick={() => send("back")}><ArrowLeft /></Button>
@@ -197,9 +206,7 @@ export function Preview({ projectId, scope, active, canAsk }: Props) {
             <input aria-label={tr("Path")} spellCheck={false} className={cn(input, "flex-1 font-mono")} value={typed ?? path}
               onChange={(e) => setTyped(e.target.value)} onBlur={() => setTyped(undefined)} />
           </form>
-          {canAsk && (
-            <Button type="button" variant={picking ? "secondary" : "ghost"} size="icon" className="size-8" aria-label={tr("Click to change")} title={tr("Click to change: pick something in the app and say what to change")} aria-pressed={picking} disabled={!live} onClick={pick}><SquareMousePointer /></Button>
-          )}
+          <Button type="button" variant={picking ? "secondary" : "ghost"} size="icon" className="size-8" aria-label={tr("Click to change")} title={tr("Click to change: pick something in the app, then edit it or say what to change")} aria-pressed={picking} disabled={!live} onClick={pick}><SquareMousePointer /></Button>
           <div role="group" aria-label={tr("Preview width")} className="hidden sm:flex">
             {DEVICES.map(({ name, label, Icon }) => (
               <Button key={name} type="button" variant={device === name ? "secondary" : "ghost"} size="icon" className="size-8"
@@ -258,17 +265,37 @@ export function Preview({ projectId, scope, active, canAsk }: Props) {
           <p className="text-muted-foreground truncate font-mono text-xs" title={picked.element.selector}>
             {picked.element.selector}{picked.element.text && ` “${picked.element.text}”`}
           </p>
+          {canAsk && !editingElement && (
+            <div className="flex items-center gap-1">
+              <input autoFocus aria-label={tr("What should change?")} placeholder={tr("What should change?")} className={cn(input, "flex-1")} value={wanted}
+                onChange={(e) => setWanted(e.target.value)} onKeyDown={(e) => e.key === "Escape" && drop()} />
+              <VoiceButton onText={(text) => setWanted(wanted.trim() ? `${wanted.trimEnd()} ${text}` : text)} onError={setError} />
+              <Button type="submit" size="sm" disabled={!wanted.trim()}><T k="Send" /></Button>
+            </div>
+          )}
           <div className="flex items-center gap-1">
-            <input autoFocus aria-label={tr("What should change?")} placeholder={tr("What should change?")} className={cn(input, "flex-1")} value={wanted}
-              onChange={(e) => setWanted(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setPicked(undefined)} />
-            <VoiceButton onText={(text) => setWanted(wanted.trim() ? `${wanted.trimEnd()} ${text}` : text)} onError={setError} />
-            <Button type="submit" size="sm" disabled={!wanted.trim()}><T k="Send" /></Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setPicked(undefined)}><T k="Cancel" /></Button>
+            {picked.editable && !editingElement && (
+              <Button type="button" size="sm" variant="outline" onClick={() => setEditingElement(true)}><T k="Edit directly" /></Button>
+            )}
+            <Button type="button" size="sm" variant="ghost" onClick={drop}><T k="Cancel" /></Button>
           </div>
         </form>
       )}
+      {live && picked?.editable && editingElement && (
+        <EditElement
+          key={picked.editable.selector} projectId={projectId} scope={scope} element={picked.editable}
+          onTry={(styles, text) => send("try", { styles, text })}
+          onSaved={() => { setPicked(undefined); reload(); }}
+          onAsk={canAsk ? (request) => {
+            window.dispatchEvent(new CustomEvent(ASK_AI, { detail: changeRequest(request, picked.path, picked.element) }));
+            drop();
+            setSent(true);
+          } : undefined}
+        />
+      )}
       {live && (
-        <div className="bg-muted/40 flex min-h-0 flex-1 justify-center overflow-auto rounded-md border">
+        // Never squeezed away: the panel for editing above it shows its effect here.
+        <div className="bg-muted/40 flex min-h-32 flex-1 justify-center overflow-auto rounded-md border">
           {device === "all" ? (
             <div ref={measure} className="flex h-full w-full items-start justify-center" style={{ gap: GAP }}>
               {SCREENS.map(({ name, width: screen }) => {

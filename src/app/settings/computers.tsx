@@ -44,7 +44,7 @@ export function Computers({ initial, origin, version }: { initial: Computer[]; o
     <Card id="computers" className="scroll-mt-4 space-y-3">
       <h2 className="font-semibold"><T k="Your computers" /></h2>
       <p className="text-muted-foreground text-sm">
-        <T k="Run a project’s sandboxes on your own PC or a second server. It connects out to Plenum and needs only Docker. Choose it in the project’s settings." />
+        <T k="Run a project’s sandboxes on your own PC or a second server. It connects out to Phrenum and needs only Docker. Choose it in the project’s settings." />
       </p>
       <ul className="space-y-3 text-sm">
         {computers.map((computer) => (
@@ -71,7 +71,7 @@ export function Computers({ initial, origin, version }: { initial: Computer[]; o
       {token && (
         <div role="status" className="space-y-2 rounded-md border p-3 text-sm">
           <p><T k="Run this on the computer. The token is not shown again." /></p>
-          <pre className="overflow-x-auto text-xs">{tr("docker run -d --name plenum-runner --restart unless-stopped --user root -v /var/run/docker.sock:/var/run/docker.sock -e PLENUM_URL={origin} -e PLENUM_RUNNER_TOKEN={token} ghcr.io/gaspware/plenum:{version} node runner/runner.mjs", { origin: origin, token: token, version: version })}</pre>
+          <pre className="overflow-x-auto text-xs">{tr("docker run -d --name plenum-runner --restart unless-stopped --user root -v /var/run/docker.sock:/var/run/docker.sock -e PLENUM_URL={origin} -e PLENUM_RUNNER_TOKEN={token} ghcr.io/gaspware/phrenum:{version} node runner/runner.mjs", { origin: origin, token: token, version: version })}</pre>
           <p className="text-muted-foreground">
             <T k="To let projects use Docker there, add <0>-e PLENUM_ALLOW_DOCKER=1</0>. A project with Docker on can take control of that computer." c={[<code key="0" />]} />
           </p>

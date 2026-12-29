@@ -7,5 +7,5 @@ test("prefers the server's message and explains the rest", async () => {
   expect(await problem(new Response("<html>Bad gateway</html>", { status: 502 }), "Failed"))
     .toBe("Failed (error 502). The server log may say why.");
   expect(await problem(new Response(null, { status: 500 }), "Failed")).toContain("error 500");
-  expect(await problem(null, "Failed")).toContain("Could not reach Plenum");
+  expect(await problem(null, "Failed")).toContain("Could not reach Phrenum");
 });

@@ -122,7 +122,7 @@ export async function alertOwner(db: Db, userId: string, alert: Alert, send = SE
   if (!settings[kind.category]) return;
   const path = "path" in kind ? kind.path : "/backups";
   const locale = await localeOf(db, userId);
-  const payload = { title: translate(locale, kind.title), body: translate(locale, "Open Plenum to see why."), url: appUrl(path).href, tag: alert };
+  const payload = { title: translate(locale, kind.title), body: translate(locale, "Open Phrenum to see why."), url: appUrl(path).href, tag: alert };
   const [result] = await Promise.all([
     deliver(db, userId, settings.email, payload, send, locale), send.chat?.(db, userId, payload),
   ]);
@@ -138,6 +138,6 @@ export async function sendTest(db: Db, userId: string, send = SENDERS) {
   const { email } = await getAlertSettings(db, userId);
   const locale = await localeOf(db, userId);
   return deliver(db, userId, email, {
-    title: translate(locale, "Test alert"), body: translate(locale, "Alerts from Plenum work."), url: appUrl("/settings#alerts").href, tag: "test",
+    title: translate(locale, "Test alert"), body: translate(locale, "Alerts from Phrenum work."), url: appUrl("/settings#alerts").href, tag: "test",
   }, send, locale);
 }

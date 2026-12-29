@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { bigint, bigserial, boolean, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid , type AnyPgColumn } from "drizzle-orm/pg-core";
 
+import type { Studio } from "@/lib/studio/rules";
 import type { Manifest } from "@/lib/plugins/rules";
 import type { DoneRules } from "@/lib/done/rules";
 import type { Registry } from "@/lib/packages/rules";
@@ -13,6 +14,9 @@ import type { DevSetup } from "../lib/devcontainer/rules";
 import type { Kind } from "@/lib/memory/rules";
 import type { PlanStatus } from "@/lib/plans/rules";
 import type { RunStatus as ScheduleStatus } from "../lib/schedules/rules";
+import type { GoalStatus } from "@/lib/goals/rules";
+import type { Action, Trigger } from "@/lib/automations/rules";
+import type { TrackerKind } from "@/lib/trackers/rules";
 import type { McpTool } from "@/lib/mcp/rules";
 
 const id = () => uuid().primaryKey().defaultRandom();
@@ -37,6 +41,8 @@ export const users = pgTable("users", {
   stoppedAt: timestamp({ withTimezone: true }),
   /** The interface language. Null follows the browser. */
   locale: text(),
+  /** What this person pinned to the home screen besides projects: `task:<id>` and `app:<project id>`. */
+  homePins: jsonb().$type<string[]>(),
   passwordHash: text(),
   /** Encrypted. Asked for at sign-in once `totpEnabledAt` is set. */
   totpSecret: text(),
@@ -114,7 +120,7 @@ export const forgeAccounts = pgTable(
     accessExpiresAt: timestamp({ withTimezone: true }).notNull(),
     refreshExpiresAt: timestamp({ withTimezone: true }).notNull(),
   },
-  // One Plenum user per account, so that a comment there is one person's.
+  // One Phrenum user per account, so that a comment there is one person's.
   (t) => [primaryKey({ columns: [t.userId, t.forge] }), unique().on(t.forge, t.externalId)],
 );
 
@@ -187,6 +193,10 @@ export const sftpTargets = pgTable("sftp_targets", {
   hostKey: text(),
   folder: text().notNull(),
   remoteDir: text().notNull(),
+  /** A second folder for the test version. Empty for none. */
+  testDir: text().notNull().default(""),
+  /** The files last uploaded to the test folder, as a digest. */
+  testedDigest: text(),
   /** Paths left out, one per line. */
   exclude: text().notNull().default(""),
 });
@@ -229,7 +239,7 @@ export const projects = pgTable("projects", {
   repository: text().notNull(),
   /** Where the repository lives: github, gitlab or gitea. */
   forge: text().notNull().default("github"),
-  /** "terminal": worked on with a terminal agent (Claude Code) alone, without Plenum's agents. Can be changed; nothing else depends on it. */
+  /** "terminal": worked on with a terminal agent (Claude Code) alone, without Phrenum's agents. Can be changed; nothing else depends on it. */
   kind: text().$type<ProjectKind>().notNull().default("plenum"),
   baseBranch: text().notNull(),
   workingBranch: text().notNull(),
@@ -241,6 +251,8 @@ export const projects = pgTable("projects", {
   previewCommand: text(),
   previewPort: integer(),
   instructions: jsonb().$type<InstructionSettings>().notNull().default({}),
+  /** The design tab's saved look and its latest work. */
+  studio: jsonb().$type<Studio>().notNull().default({}),
   /** Tried in this order when an agent's model fails. */
   backupModels: jsonb().$type<{ provider: Provider; model: string }[]>().notNull().default([]),
   /** Lets simple delegated tasks run on the first usable of `cheapModels`. */
@@ -249,13 +261,19 @@ export const projects = pgTable("projects", {
   autoRepair: boolean().notNull().default(true),
   /** Keeps a checkout for the next task cloned and set up ahead of time. */
   fasterStarts: boolean().notNull().default(false),
-  /** Review comments on Plenum's pull requests start runs that commit and push. */
+  /** Review comments on Phrenum's pull requests start runs that commit and push. */
   autopilot: boolean().notNull().default(false),
   /** The Coolify application the Deploy button deploys. */
   coolifyApp: text(),
+  /** The test version's Coolify application; `coolifyApp` is the live one. */
+  coolifyTestApp: text(),
+  /** The live version's own domain. `server` is where it should point; empty to work it out. */
+  domain: jsonb().$type<{ name: string; server: string }>(),
   /** The last run of the devcontainer.json setup commands. */
   devSetup: jsonb().$type<DevSetup>(),
-  /** The sandbox's Docker image. Null for Plenum's own. */
+  /** The public feedback board's address. Null while the board is off. */
+  feedbackKey: text().unique(),
+  /** The sandbox's Docker image. Null for Phrenum's own. */
   sandboxImage: text(),
   /** A Docker daemon beside the sandbox. Only on the owner's own computer. */
   docker: boolean().notNull().default(false),
@@ -268,8 +286,10 @@ export const projects = pgTable("projects", {
   /** Checks run on the project's pull requests; all off by default. */
   qualityChecks: jsonb().$type<QualityChecks>().notNull().default({}),
     /** What a task that changes files must meet. */
+    /** Ids of the best practice packs that are on. See lib/packs. */
+    practicePacks: jsonb().$type<string[]>().notNull().default([]),
     doneRules: jsonb().$type<DoneRules>().notNull().default({}),
-  /** The computer the sandboxes run on. Null for the Plenum server. */
+  /** The computer the sandboxes run on. Null for the Phrenum server. */
   runnerId: uuid().references(() => runners.id, { onDelete: "set null" }),
   /** Pinned projects are listed first. */
   pinned: boolean().notNull().default(false),
@@ -503,6 +523,8 @@ export const projectVariables = pgTable(
     value: text().notNull(),
     /** A secret is never shown again, and is removed from everything sent to a model. */
     secret: boolean().notNull(),
+    /** A key agents never get: "held" stays out of every sandbox, "preview" only the preview gets. Null: everyone. */
+    reach: text().$type<"held" | "preview">(),
   },
   (t) => [unique().on(t.projectId, t.name)],
 );
@@ -572,8 +594,9 @@ export const plugins = pgTable(
 /** No row means the defaults in lib/agents/budget.ts. */
 export const projectLimits = pgTable("project_limits", {
   projectId: uuid().primaryKey().references(() => projects.id, { onDelete: "cascade" }),
-  runTokens: integer().notNull(),
-  projectTokens: integer().notNull(),
+  /** Null is unlimited, as for the cost limits. */
+  runTokens: integer(),
+  projectTokens: integer(),
   runUsd: doublePrecision(),
   projectUsd: doublePrecision(),
   maxSteps: integer().notNull(),
@@ -670,6 +693,8 @@ export const modelUsage = pgTable(
     repository: text().notNull(),
     runId: uuid().notNull(),
     slot: agentSlot().notNull(),
+    /** The helper's thread that made the call. Null for the orchestrator and calls outside a run. */
+    threadId: uuid(),
     provider: text().notNull(),
     model: text().notNull(),
     inputTokens: integer().notNull(),
@@ -717,7 +742,7 @@ export const auditEvents = pgTable(
   (t) => [index().on(t.userId, t.id)],
 );
 
-/** Commits Plenum pushed. CI failures on any other commit are only shown. */
+/** Commits Phrenum pushed. CI failures on any other commit are only shown. */
 export const agentCommits = pgTable(
   "agent_commits",
   {
@@ -856,6 +881,23 @@ export const skills = pgTable(
   (t) => [unique().on(t.userId, t.name)],
 );
 
+/** A user's documents, links and notes for all their projects. See lib/library. */
+export const libraryItems = pgTable(
+  "library_items",
+  {
+    id: id(),
+    userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    /** Set for a link: where its text was read from. */
+    url: text(),
+    content: text().notNull(),
+    /** Also used in projects shared with others, whose members see what agents read. */
+    forShared: boolean().notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [unique().on(t.userId, t.title)],
+);
+
 /** People the owner shared a project with. The owner has no row. */
 export const projectMembers = pgTable(
   "project_members",
@@ -909,7 +951,7 @@ export const customAgents = pgTable(
   (t) => [unique().on(t.userId, t.name)],
 );
 
-/** A user's queue of tasks, which Plenum works through in order. See lib/board. */
+/** A user's queue of tasks, which Phrenum works through in order. See lib/board. */
 export const boardTasks = pgTable(
   "board_tasks",
   {
@@ -927,6 +969,10 @@ export const boardTasks = pgTable(
     pullRequest: text(),
     /** Started by the project's coordinator: runs whether or not the board is on, and is reported to its chat. */
     coordinator: boolean().notNull().default(false),
+    /** Queued by an automation: runs whether or not the board is on. */
+    automatic: boolean().notNull().default(false),
+    /** The tracker issue it was queued from. */
+    issueId: uuid().references((): AnyPgColumn => trackerIssues.id, { onDelete: "set null" }),
     /** When the coordinator's chat was told how it ended. */
     reportedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
@@ -941,7 +987,7 @@ export const boards = pgTable("boards", {
   running: boolean().notNull().default(false),
   /** When to begin, as for overnight work. Null begins at once. */
   startsAt: timestamp({ withTimezone: true }),
-  /** Why Plenum paused the queue by itself. */
+  /** Why Phrenum paused the queue by itself. */
   reason: text(),
 });
 
@@ -992,7 +1038,7 @@ export const reportKeys = pgTable(
   (t) => [index().on(t.projectId)],
 );
 
-/** One group of like reports. Everything in it was sent by strangers, as far as Plenum knows. */
+/** One group of like reports. Everything in it was sent by strangers, as far as Phrenum knows. */
 export const reports = pgTable(
   "reports",
   {
@@ -1016,6 +1062,47 @@ export const reports = pgTable(
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique().on(t.projectId, t.fingerprint), index().on(t.projectId, t.lastSeenAt)],
+);
+
+/** Visitors of the user's apps, as daily counts only: nothing about a single visitor. See lib/insights. */
+export const visitCounts = pgTable(
+  "visit_counts",
+  {
+    projectId: uuid().notNull().references(() => projects.id, { onDelete: "cascade" }),
+    /** YYYY-MM-DD, UTC. */
+    day: text().notNull(),
+    kind: text().$type<"view" | "visit" | "page" | "source" | "device">().notNull(),
+    value: text().notNull(),
+    count: integer().notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.day, t.kind, t.value] })],
+);
+
+/** Ideas from the users of an app. Written by strangers. See lib/feedback. */
+export const feedbackIdeas = pgTable(
+  "feedback_ideas",
+  {
+    id: id(),
+    projectId: uuid().notNull().references(() => projects.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    details: text().notNull().default(""),
+    /** "new" waits for the owner and "hidden" is turned away: neither is shown on the board. */
+    status: text().$type<"new" | "open" | "planned" | "done" | "hidden">().notNull().default("new"),
+    votes: integer().notNull().default(0),
+    conversationId: uuid().references(() => conversations.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.projectId, t.createdAt)],
+);
+
+export const feedbackVotes = pgTable(
+  "feedback_votes",
+  {
+    ideaId: uuid().notNull().references(() => feedbackIdeas.id, { onDelete: "cascade" }),
+    /** A keyed hash of the voter's address. */
+    voter: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.ideaId, t.voter] })],
 );
 
 /** Instructions and variables that apply to all of a user's projects. See lib/account-rules. */
@@ -1100,4 +1187,111 @@ export const appChecks = pgTable(
     at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index().on(t.projectId, t.at)],
+);
+
+/** Work toward an objective, taken in runs one after another, within its own budget and deadline. */
+export const goals = pgTable(
+  "goals",
+  {
+    id: id(),
+    projectId: uuid().notNull().references(() => projects.id, { onDelete: "cascade" }),
+    objective: text().notNull(),
+    status: text().$type<GoalStatus>().notNull().default("active"),
+    /** Why it is not active: the agents' question, or what ran out. */
+    reason: text(),
+    maxSteps: integer().notNull(),
+    maxTokens: integer().notNull(),
+    maxUsd: doublePrecision(),
+    deadline: timestamp({ withTimezone: true }).notNull(),
+    openPullRequest: boolean().notNull().default(false),
+    /** The goal's own task, on its own branch. Made when the first step starts. */
+    conversationId: uuid().references(() => conversations.id, { onDelete: "set null" }),
+    /** A step is running. */
+    busy: boolean().notNull().default(false),
+    /** What the person wrote on resuming, for the next step. */
+    note: text(),
+    pullRequest: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.projectId), index().on(t.status)],
+);
+
+export const goalSteps = pgTable(
+  "goal_steps",
+  {
+    id: id(),
+    goalId: uuid().notNull().references(() => goals.id, { onDelete: "cascade" }),
+    runId: uuid().notNull(),
+    report: text().notNull().default(""),
+    createdAt: createdAt(),
+    finishedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.goalId)],
+);
+
+/** "When this happens in the project, do that." See lib/automations. */
+export const automations = pgTable(
+  "automations",
+  {
+    id: id(),
+    projectId: uuid().notNull().references(() => projects.id, { onDelete: "cascade" }),
+    trigger: text().$type<Trigger>().notNull(),
+    action: text().$type<Action>().notNull(),
+    instructions: text().notNull().default(""),
+    perDay: integer().notNull(),
+    enabled: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.projectId)],
+);
+
+/** One event an automation acted on. The key keeps it from acting on the same event twice. */
+export const automationFirings = pgTable(
+  "automation_firings",
+  {
+    id: id(),
+    automationId: uuid().notNull().references(() => automations.id, { onDelete: "cascade" }),
+    key: text().notNull(),
+    title: text().notNull(),
+    /** Why nothing was started, when nothing was. */
+    problem: text(),
+    conversationId: uuid().references(() => conversations.id, { onDelete: "set null" }),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.automationId, t.key), index().on(t.automationId, t.at)],
+);
+
+/** A Linear team, Jira project or Trello list whose open issues a project reads. See lib/trackers. */
+export const trackers = pgTable(
+  "trackers",
+  {
+    id: id(),
+    projectId: uuid().notNull().references(() => projects.id, { onDelete: "cascade" }),
+    kind: text().$type<TrackerKind>().notNull(),
+    source: text().notNull(),
+    /** JSON with the credentials, encrypted with APP_ENCRYPTION_KEY. */
+    config: text().notNull(),
+    /** Whether Phrenum comments on an issue when its task ends. */
+    comment: boolean().notNull().default(false),
+    lastSyncAt: timestamp({ withTimezone: true }),
+    lastError: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.projectId)],
+);
+
+/** An open issue as last read. Written by whoever may write in the tracker, so untrusted. */
+export const trackerIssues = pgTable(
+  "tracker_issues",
+  {
+    id: id(),
+    trackerId: uuid().notNull().references(() => trackers.id, { onDelete: "cascade" }),
+    externalId: text().notNull(),
+    ref: text().notNull(),
+    title: text().notNull(),
+    body: text().notNull().default(""),
+    url: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique().on(t.trackerId, t.externalId)],
 );

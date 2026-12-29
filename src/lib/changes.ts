@@ -15,7 +15,7 @@ type Project = { id: string; workspace?: string; workingBranch: string };
 /** A refusal whose message is safe to show to the user. */
 export class ChangesError extends Error {}
 
-/** The branch Plenum created for the project. */
+/** The branch Phrenum created for the project. */
 export const ownBranch = (projectId: string) => `plenum/${projectId.slice(0, 8)}`;
 
 /** The repository is writable by agents, so none of its hooks or helper programs run here. */

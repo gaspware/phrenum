@@ -49,7 +49,7 @@ export async function answer(
       const [plan] = await db.select().from(plans)
         .where(and(eq(plans.conversationId, conversationId), eq(plans.status, "draft")))
         .orderBy(desc(plans.createdAt)).limit(1);
-      if (planId && plan?.id !== planId) return msg("That plan has changed. Open Plenum to see it.");
+      if (planId && plan?.id !== planId) return msg("That plan has changed. Open Phrenum to see it.");
       if (plan) {
         await run.startRun({ db }, {
           projectId: project.id, userId: channel.userId, conversationId, planId: plan.id, mode: "implement", actor: `${channel.kind} chat`,
@@ -65,6 +65,6 @@ export async function answer(
     if (error instanceof RunActiveError) return msg("The project is busy. Try again when the run has finished.");
     if (error instanceof TerminalProjectError) return error.message;
     console.error("Could not take a chat reply:", (error as Error).message);
-    return msg("Could not send that. Open Plenum to see why.");
+    return msg("Could not send that. Open Phrenum to see why.");
   }
 }

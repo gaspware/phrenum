@@ -1,6 +1,6 @@
 /**
  * What a project chose for its containers: services on the sandbox's network, and an image of its
- * own for the sandbox. An image of its own gets Plenum's tools (node, ripgrep, the language
+ * own for the sandbox. An image of its own gets Phrenum's tools (node, ripgrep, the language
  * servers) from volumes filled by the default image, and has to bring git.
  */
 import { eq, or, sql } from "drizzle-orm";
@@ -115,7 +115,7 @@ export async function stopUnusedServices(docker: Docker, only?: string) {
   ]);
   for (const container of running) {
     if (!used.has(container.Labels?.[SERVICE_LABEL])) {
-      // By name: the Docker proxy knows Plenum's containers by it.
+      // By name: the Docker proxy knows Phrenum's containers by it.
       await docker.call("POST", `/containers/${container.Names[0].slice(1)}/stop?t=10`, undefined, [404]);
     }
   }

@@ -80,7 +80,7 @@ export function ClaudeChat({ projectId, scope }: { projectId: string; scope: str
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto text-sm" aria-live="polite">
         {chat && !chat.entries.length && (
           <p className="text-muted-foreground">
-            <T k="Claude Code, on your own account. It asks before it changes files or runs commands. Plenum’s budgets and usage page do not count it." />
+            <T k="Claude Code, on your own account. It asks before it changes files or runs commands. Phrenum’s budgets and usage page do not count it." />
           </p>
         )}
         {chat?.entries.map((entry, i) => (

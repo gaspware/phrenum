@@ -10,16 +10,19 @@ import { Card, homeTabs, Page, Tabs } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { listInbox } from "@/lib/inbox";
+import { summarize } from "@/lib/summary";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = async () => ({ title: (await getT())(msg("Inbox")) });
 
+const ENDED = { done: msg("Finished"), failed: msg("Failed"), stopped: msg("Stopped"), running: msg("Running") };
+
+/** What needs you, and what was done in the last day. The morning summary links here. */
 export default async function Inbox() {
   const tr = await getT();
   const user = await getCurrentUser();
   if (!user) redirect("/");
-  const items = await listInbox(getDb(), user.id);
+  const { work, needs: items, costUsd } = await summarize(getDb(), user.id);
   return (
     <>
       <AppHeader current="/" login={user.login} />
@@ -33,6 +36,8 @@ export default async function Inbox() {
         )}
       >
         <Tabs label={tr("Your work")} current="/inbox" links={homeTabs(tr, items.length)} />
+        <p className="text-sm"><a className="underline" href="/settings#alerts"><T k="Alerts and morning summary settings" /></a></p>
+        <h2 className="text-lg font-semibold"><T k="Needs you" /></h2>
         {items.length === 0 && <Card className="text-sm"><T k="Nothing needs you." /></Card>}
         <ul className="space-y-3">
           {items.map((item) => (
@@ -49,6 +54,23 @@ export default async function Inbox() {
                   <input type="hidden" name="key" value={item.key} />
                   <Button type="submit" variant="ghost" size="sm"><T k="Dismiss" /></Button>
                 </form>
+              </Card>
+            </li>
+          ))}
+        </ul>
+        <h2 id="done" className="scroll-mt-20 text-lg font-semibold"><T k="Done in the last 24 hours" /></h2>
+        <p className="text-muted-foreground text-sm"><T k="Cost: ${cost}" v={{ cost: costUsd.toFixed(2) }} /></p>
+        {work.length === 0 && <Card className="text-sm"><T k="No runs." /></Card>}
+        <ul className="space-y-3">
+          {work.map((w) => (
+            <li key={w.conversationId}>
+              <Card className="text-sm">
+                <Link className="font-semibold underline wrap-anywhere" href={`/projects/${w.projectId}?conversation=${w.conversationId}`}>
+                  {w.title}
+                </Link>
+                <p className="text-muted-foreground wrap-anywhere">
+                  {w.repository} · {tr(ENDED[w.status])} · ${w.costUsd.toFixed(2)}
+                </p>
               </Card>
             </li>
           ))}

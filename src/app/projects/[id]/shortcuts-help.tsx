@@ -29,7 +29,7 @@ export function ShortcutsHelp() {
   return (
     <>
       <Button type="button" variant="ghost" size="sm" className="max-sm:hidden" title={tr("Keyboard shortcuts")} onClick={() => dialog.current?.showModal()}>
-        <Keyboard aria-hidden /><span className="lg:sr-only"><T k="Shortcuts" /></span>
+        <Keyboard aria-hidden /><span><T k="Shortcuts" /></span>
       </Button>
       <dialog
         ref={dialog} aria-labelledby="shortcuts-title"

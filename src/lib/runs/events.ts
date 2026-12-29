@@ -1,5 +1,5 @@
 /** Run events are stored in PostgreSQL and pushed to open workspaces. In memory: one app instance. */
-import { and, asc, desc, eq, gt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lt, notInArray } from "drizzle-orm";
 
 import type { Db } from "@/db";
 import { runEvents } from "@/db/schema";
@@ -63,9 +63,20 @@ export type QueuedItem = {
   id: string; kind: "steer" | "next"; text: string; mode: Mode; imageIds: string[]; held: boolean;
 };
 
-export type Message = { event: StoredEvent } | { partial: Partial } | { queue: QueuedItem[] };
+/** `more` is text added to the partial message. `earlier` says whether older events were left out. */
+export type Message =
+  | { event: StoredEvent } | { partial: Partial } | { more: string } | { queue: QueuedItem[] } | { earlier: boolean };
 
-type Channel = { listeners: Set<(message: Message) => void>; partial: Partial };
+type Channel = {
+  listeners: Set<(message: Message) => void>;
+  partial: Partial;
+  /** What the listeners have of it. */
+  sent: Partial;
+  timer?: ReturnType<typeof setTimeout>;
+};
+
+/** Streamed text is passed on at most this often. */
+const PARTIAL_MS = 100;
 
 // On globalThis: route bundles can each load their own copy of this module.
 const shared = globalThis as { plenumChannels?: Map<string, Channel> };
@@ -73,14 +84,35 @@ const channels = (shared.plenumChannels ??= new Map());
 
 function channel(conversationId: string) {
   let found = channels.get(conversationId);
-  if (!found) channels.set(conversationId, (found = { listeners: new Set(), partial: null }));
+  if (!found) channels.set(conversationId, (found = { listeners: new Set(), partial: null, sent: null }));
   return found;
+}
+
+/** Sends what was added since the last time, or all of it when it is not simply longer. */
+function flush(target: Channel) {
+  const { partial, sent } = target;
+  target.sent = partial;
+  const grew = partial && sent && partial.agent === sent.agent && partial.model === sent.model
+    && partial.threadId === sent.threadId && partial.text.startsWith(sent.text);
+  if (grew && partial.text === sent.text) return;
+  const message: Message = grew ? { more: partial.text.slice(sent.text.length) } : { partial };
+  for (const listener of target.listeners) listener(message);
 }
 
 export function setPartial(conversationId: string, partial: Partial) {
   const target = channel(conversationId);
   target.partial = partial;
-  for (const listener of target.listeners) listener({ partial });
+  if (!partial) {
+    clearTimeout(target.timer);
+    target.timer = undefined;
+    flush(target);
+  } else if (!target.timer) {
+    flush(target);
+    target.timer = setTimeout(() => {
+      target.timer = undefined;
+      flush(target);
+    }, PARTIAL_MS);
+  }
 }
 
 export function setQueue(conversationId: string, queue: QueuedItem[]) {
@@ -96,8 +128,28 @@ export async function emit(db: Db, conversationId: string, event: RunEvent) {
 /** Model history shares the table but is never sent to the browser. */
 export const HIDDEN = ["history", "compaction"];
 
-/** Sends stored events after `afterId`, then live ones, without gaps or repeats. */
-export async function subscribe(db: Db, conversationId: string, afterId: number, send: (message: Message) => void) {
+/** How many of the user's latest messages a chat opens with. */
+export const RECENT_TURNS = 10;
+
+/** The id the latest turns start at, and whether anything shown is older. */
+async function recentStart(db: Db, conversationId: string) {
+  const [first] = await db.select({ id: runEvents.id }).from(runEvents)
+    .where(and(eq(runEvents.conversationId, conversationId), eq(runEvents.type, "user")))
+    .orderBy(desc(runEvents.id)).limit(1).offset(RECENT_TURNS - 1);
+  if (!first) return { from: 0, earlier: false };
+  const [older] = await db.select({ id: runEvents.id }).from(runEvents).where(and(
+    eq(runEvents.conversationId, conversationId), lt(runEvents.id, first.id), notInArray(runEvents.type, HIDDEN),
+  )).limit(1);
+  return older ? { from: first.id, earlier: true } : { from: 0, earlier: false };
+}
+
+/**
+ * Sends stored events after `afterId`, then live ones, without gaps or repeats. With `recent`, a first
+ * connection gets only the latest turns.
+ */
+export async function subscribe(
+  db: Db, conversationId: string, afterId: number, send: (message: Message) => void, { recent = false } = {},
+) {
   const target = channel(conversationId);
   let waiting: Message[] | null = [];
   let last = afterId;
@@ -108,21 +160,30 @@ export async function subscribe(db: Db, conversationId: string, afterId: number,
     }
     send(message);
   };
-  const listener = (message: Message) => (waiting ? void waiting.push(message) : deliver(message));
+  // Streamed text is left out while replaying: what was sent of it follows the stored events.
+  const listener = (message: Message) => {
+    if (!waiting) deliver(message);
+    else if ("event" in message || "queue" in message) waiting.push(message);
+  };
   target.listeners.add(listener);
   const unsubscribe = () => void target.listeners.delete(listener);
   try {
-    const rows = await db.select().from(runEvents)
-      .where(and(eq(runEvents.conversationId, conversationId), gt(runEvents.id, afterId))).orderBy(asc(runEvents.id));
+    const start = recent && !afterId ? await recentStart(db, conversationId) : undefined;
+    if (start) send({ earlier: start.earlier });
+    const rows = await db.select().from(runEvents).where(and(
+      eq(runEvents.conversationId, conversationId),
+      gt(runEvents.id, afterId),
+      gte(runEvents.id, start?.from ?? 0),
+      notInArray(runEvents.type, HIDDEN),
+    )).orderBy(asc(runEvents.id));
     for (const row of rows) {
-      if (HIDDEN.includes(row.type)) continue;
       deliver({ event: { ...(row.payload as object), type: row.type, id: row.id } as StoredEvent });
     }
   } catch (error) {
     unsubscribe();
     throw error;
   }
-  send({ partial: target.partial });
+  send({ partial: target.sent });
   for (const message of waiting) deliver(message);
   waiting = null;
   return unsubscribe;

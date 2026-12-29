@@ -46,7 +46,7 @@ self.addEventListener("push", (event) => {
   })());
 });
 
-// Sends the answer given on the notification, and says how it went. False opens Plenum instead.
+// Sends the answer given on the notification, and says how it went. False opens Phrenum instead.
 async function answer(notification, text, planId) {
   const { url, reply, title } = notification.data;
   try {

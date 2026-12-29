@@ -39,7 +39,7 @@ export async function POST(request: Request, context: Context) {
       resetChat(chat.key);
     } else if (typeof body?.message === "string" && body.message.trim() && body.message.length <= MAX_MESSAGE) {
       if (isRunActive(chat.project.workspace)) {
-        return new Response(msg("A Plenum agent is working on these files. Wait for it, or stop it."), { status: 409 });
+        return new Response(msg("A Phrenum agent is working on these files. Wait for it, or stop it."), { status: 409 });
       }
       if (await isStopped(chat.db, chat.project.userId)) return new Response(new StoppedError().message, { status: 409 });
       const { env } = await projectEnv(chat.db, chat.project.id);

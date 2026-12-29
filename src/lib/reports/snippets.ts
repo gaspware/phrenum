@@ -39,6 +39,29 @@ export const WIDGET = String.raw`(() => {
   addEventListener("unhandledrejection", (e) => failed(String(e.reason && e.reason.message || e.reason), e.reason && e.reason.stack));
   window.plenumReport = (error) => failed(String(error && error.message || error), error && error.stack);
 
+  // Counts only: no cookie, nothing stored in the browser. Left out for those who ask not to be tracked.
+  if ("visits" in script.dataset && navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl) {
+    let last;
+    let from = document.referrer;
+    const view = () => {
+      if (location.pathname === last) return;
+      last = location.pathname;
+      let source = "";
+      try { source = from ? new URL(from).host : ""; } catch {}
+      fetch(to + "/visit", {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        keepalive: true,
+        body: JSON.stringify({ key, path: location.pathname, source, inside: source === location.host, width: screen.width }),
+      }).catch(() => {});
+      from = location.href;
+    };
+    const push = history.pushState;
+    history.pushState = function (...args) { push.apply(this, args); view(); };
+    addEventListener("popstate", view);
+    view();
+  }
+
   if (!("button" in script.dataset)) return;
   const jpeg = (source, width, height) => {
     const scale = Math.min(1, 1600 / Math.max(width, height));
@@ -68,7 +91,7 @@ export const WIDGET = String.raw`(() => {
     root.innerHTML = '<style>' +
       ':host{all:initial;position:fixed;right:12px;bottom:12px;z-index:2147483647;font:14px system-ui,sans-serif}' +
       'button,textarea,input{font:inherit}button{cursor:pointer;border:1px solid #c7c7d1;border-radius:8px;background:#fff;color:#111;padding:6px 12px}' +
-      '.go{background:#4f46e5;border-color:#4f46e5;color:#fff}form{display:none;width:min(300px,80vw);gap:8px;flex-direction:column;background:#fff;color:#111;border:1px solid #c7c7d1;border-radius:12px;padding:12px;box-shadow:0 8px 30px #0003}' +
+      '.go{background:#b83f3f;border-color:#b83f3f;color:#fff}form{display:none;width:min(300px,80vw);gap:8px;flex-direction:column;background:#fff;color:#111;border:1px solid #c7c7d1;border-radius:12px;padding:12px;box-shadow:0 8px 30px #0003}' +
       'form.open{display:flex}textarea{min-height:80px;border:1px solid #c7c7d1;border-radius:8px;padding:6px}input{max-width:100%}' +
       '</style><button type="button" class="go">Report a bug</button><form>' +
       '<textarea required maxlength="2000" placeholder="What went wrong?" aria-label="What went wrong?"></textarea>' +
@@ -114,7 +137,7 @@ export const WIDGET = String.raw`(() => {
 
 /** For PHP apps: require the file, then call plenum_init once. */
 export const PHP = String.raw`<?php
-/** Sends errors to Plenum. Usage: require 'plenum.php'; plenum_init('https://your-plenum/api/report', 'plr_...'); */
+/** Sends errors to Phrenum. Usage: require 'plenum.php'; plenum_init('https://your-plenum/api/report', 'plr_...'); */
 
 function plenum_report($message, $stack = '', $kind = 'error')
 {
@@ -132,7 +155,7 @@ function plenum_report($message, $stack = '', $kind = 'error')
         'stack' => (string) $stack,
         'url' => $host . $path,
     ), JSON_PARTIAL_OUTPUT_ON_ERROR);
-    // A short wait, so that Plenum being away does not hang the app.
+    // A short wait, so that Phrenum being away does not hang the app.
     @file_get_contents($config['url'], false, stream_context_create(array('http' => array(
         'method' => 'POST',
         'header' => "Content-Type: application/json\r\n",

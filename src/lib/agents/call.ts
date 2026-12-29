@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 
 import type { Db } from "@/db";
 import { projects } from "@/db/schema";
+import { msg } from "@/lib/i18n";
+import { isStopped } from "@/lib/stop/state";
 import type { Attachment } from "@/lib/images";
 import { imageTokens } from "@/lib/images/shared";
 import { projectEnv } from "@/lib/variables";
@@ -48,6 +50,14 @@ function describe(cause: unknown) {
   return `${redact(message)}${details && ` (${details})`}${reason ? `: ${reason}` : ""}`;
 }
 
+/** A subclass, so that every caller that tells the user about a missing key tells them this too. */
+export class StoppedCallError extends MissingKeyError {
+  constructor() {
+    super("", "");
+    this.message = msg("Everything is stopped. Resume first.");
+  }
+}
+
 export class ProviderError extends Error {
   constructor(target: Target, cause: unknown) {
     super(`${target.provider}/${target.model} failed: ${describe(cause)}`);
@@ -61,6 +71,8 @@ export type AgentCall = Omit<ModelRequest, "maxOutputTokens"> & {
   userId: string;
   runId: string;
   slot: Slot;
+  /** The helper's thread, so that its cost can be shown. */
+  threadId?: string;
   /** For a call outside any project, such as a quick chat: `projectId` then only groups its usage. */
   account?: { userId: string; repository: string };
   /** Used instead of the slot's own model. */
@@ -117,7 +129,7 @@ function showImages(messages: ModelMessage[], images: Attachment[]) {
 
 /** The only way to reach a model: redacts, enforces budgets, records usage, falls back when a model fails. */
 export async function callAgent(db: Db, call: AgentCall, client: ModelClient = callProvider) {
-  const { projectId, userId, runId, slot, target: chosen, pinned, fallback, onRetry, onWait, images = [], account, ...rest } = call;
+  const { projectId, userId, runId, slot, threadId, target: chosen, pinned, fallback, onRetry, onWait, images = [], account, ...rest } = call;
   const { scrub } = await projectEnv(db, projectId);
   const request: ModelRequest = {
     ...rest,
@@ -143,7 +155,7 @@ export async function callAgent(db: Db, call: AgentCall, client: ModelClient = c
     const shown = showImages(request.messages, sees ? images : []);
     const estimate = inputEstimate + shown.tokens;
     const id = await reserveCall(db, {
-      ...target, projectId, runId, slot, account, inputTokens: estimate, outputTokens: maxOutputTokens,
+      ...target, projectId, runId, slot, threadId, account, inputTokens: estimate, outputTokens: maxOutputTokens,
     });
     let streamed = false;
     let lost = false;
@@ -190,6 +202,11 @@ export async function callAgent(db: Db, call: AgentCall, client: ModelClient = c
     }
   }
 
+  const [project] = await db.select({ ownerId: projects.userId, backups: projects.backupModels })
+    .from(projects).where(eq(projects.id, projectId));
+  // The only way to a model, so "Stop everything" holds for every kind of call.
+  if (await isStopped(db, account?.userId ?? project?.ownerId ?? userId)) throw new StoppedCallError();
+
   const slots = await getAgentSlots(db, projectId, userId);
   const agent = slots.find((s) => s.slot === slot)!;
   const { provider, model, effort, fast } = agent;
@@ -206,7 +223,6 @@ export async function callAgent(db: Db, call: AgentCall, client: ModelClient = c
   }
   if (pinned) throw failed;
 
-  const [project] = await db.select({ backups: projects.backupModels }).from(projects).where(eq(projects.id, projectId));
   const tried = new Set([`${primary.provider}/${primary.model}`]);
   /** A target that can be called now and has not been, with its key. */
   async function usable({ provider, model }: Target) {

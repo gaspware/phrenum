@@ -1,6 +1,6 @@
 /**
  * The user's published apps: whether each answers, checked from this server. It therefore says
- * nothing about Plenum's own server being down.
+ * nothing about Phrenum's own server being down.
  */
 import { and, asc, count, eq, gte, lt, sql } from "drizzle-orm";
 
@@ -8,6 +8,7 @@ import { getDb, type Db } from "@/db";
 import { appChecks, liveApps, projects, reports } from "@/db/schema";
 import { guardedProbe } from "@/lib/agents/guarded-fetch";
 import { sendAlert } from "@/lib/alerts";
+import { fireInBackground } from "@/lib/automations";
 import { every } from "@/lib/schedule/ticker";
 import { msg } from "@/lib/i18n";
 
@@ -44,7 +45,7 @@ const DEPS: Deps = { send: guardedProbe, alert: sendAlert };
 
 async function ping(url: string, send: typeof fetch) {
   try {
-    const response = await send(url, { signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Plenum" } });
+    const response = await send(url, { signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Phrenum" } });
     await response.body?.cancel();
     // A redirect or a sign-in wall is an app that answers.
     const ok = response.status < 400 || response.status === 401 || response.status === 403;
@@ -67,7 +68,13 @@ export async function checkApp(db: Db, app: { projectId: string; url: string }, 
     .where(and(eq(liveApps.projectId, app.projectId), eq(liveApps.url, app.url))).returning();
   if (!updated) return;
   await db.insert(appChecks).values({ projectId: app.projectId, ok, at: now });
-  if (updated.failures === DOWN_AFTER) await deps.alert(db, { projectId: app.projectId, alert: "app_down" });
+  if (updated.failures === DOWN_AFTER) {
+    await deps.alert(db, { projectId: app.projectId, alert: "app_down" });
+    fireInBackground(db, {
+      projectId: app.projectId, trigger: "app.down", key: `down:${now.toISOString()}`,
+      title: "The live app is down", details: { url: app.url, lastAnswer: status },
+    });
+  }
 }
 
 export async function checkApps(db: Db, deps = DEPS, now = new Date()) {

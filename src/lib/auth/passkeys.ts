@@ -34,7 +34,7 @@ export function openChallenge(cookie: string | undefined, purpose: string) {
 export async function registrationOptions(db: Db, user: User) {
   const existing = await db.select().from(passkeys).where(eq(passkeys.userId, user.id));
   return generateRegistrationOptions({
-    rpName: "Plenum",
+    rpName: "Phrenum",
     rpID: site().rpID,
     userID: new TextEncoder().encode(user.id),
     userName: user.email ?? user.login,

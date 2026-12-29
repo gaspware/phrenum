@@ -1,5 +1,5 @@
 /**
- * Opening an Expo app on a phone. Expo Go has no Plenum cookie, so the QR code carries a key that lets
+ * Opening an Expo app on a phone. Expo Go has no Phrenum cookie, so the QR code carries a key that lets
  * the phone's address reach that one app for a few hours. Browsers are never let in this way.
  */
 import type { IncomingMessage } from "node:http";

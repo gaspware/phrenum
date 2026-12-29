@@ -8,6 +8,7 @@ import { getT } from "@/lib/i18n/server";
 import { AppHeader } from "@/components/app-header";
 import { Alert, Card, homeTabs, Page, Tabs } from "@/components/page";
 import { Centered, SignIn } from "@/components/sign-in";
+import { Tip } from "@/components/tip";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { githubTokens } from "@/db/schema";
@@ -15,6 +16,7 @@ import { countModels, discoverModels } from "@/lib/agents/discovery";
 import { PROBLEMS, PROVIDER_INFO } from "@/lib/agents/providers";
 import { findOwner, pendingRequests, type User } from "@/lib/auth/access";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { listPinned } from "@/lib/home";
 import { listInbox } from "@/lib/inbox";
 import { missingSignInConfig } from "@/lib/config";
 import { FORGE_NAMES, type ForgeId } from "@/lib/forges/config";
@@ -23,13 +25,14 @@ import { NEEDS, projectStatuses } from "@/lib/projects/status";
 import { listSharedProjects } from "@/lib/projects/sharing";
 import { availableUpdate } from "@/lib/updates";
 
+import { Pinned } from "./pinned";
 import { ProjectList } from "./project-list";
 
 export const dynamic = "force-dynamic";
 
 const VARIABLES: Record<ReturnType<typeof missingSignInConfig>[number], string> = {
   DATABASE_URL: msg("Postgres connection string."),
-  APP_URL: msg("The public address of this site, such as https://plenum.example.com."),
+  APP_URL: msg("The public address of this site, such as https://phrenum.example.com."),
   APP_ENCRYPTION_KEY: msg("At least 32 random characters. Generate with: openssl rand -hex 32"),
 };
 
@@ -46,10 +49,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 async function Unconfigured({ missing }: { missing: ReturnType<typeof missingSignInConfig> }) {
   const tr = await getT();
   return (
-    <Centered title={tr("Plenum")} intro={tr("A self-hosted coding agent by Gaspware.")}>
+    <Centered title={tr("Phrenum")} intro={tr("A self-hosted coding agent by Gaspware.")}>
       <Card className="space-y-3">
         <h2 className="font-semibold"><T k="Finish setting up the server" /></h2>
-        <p className="text-sm"><T k="Set these environment variables, then restart Plenum." /></p>
+        <p className="text-sm"><T k="Set these environment variables, then restart Phrenum." /></p>
         <dl className="space-y-3 text-sm">
           {missing.map((name) => (
             <div key={name}>
@@ -73,7 +76,9 @@ async function SignedIn({ user }: { user: User }) {
     listProjects(db, user.id), discoverModels(db, user.id), projectStatuses(db, user.id),
     user.role === "owner" ? availableUpdate() : null,
   ]);
-  const [shared, inbox] = await Promise.all([listSharedProjects(db, user.id), listInbox(db, user.id)]);
+  const [shared, inbox, pinned] = await Promise.all([
+    listSharedProjects(db, user.id), listInbox(db, user.id), listPinned(db, user.id),
+  ]);
   const problems = providers.flatMap(({ provider, result }) =>
     !result.ok && result.reason !== "no-key" ? [`${PROVIDER_INFO[provider].label}: ${PROBLEMS[result.reason]}`] : [],
   );
@@ -93,7 +98,7 @@ async function SignedIn({ user }: { user: User }) {
         )}
         {update && (
           <p role="status" className="rounded-lg border p-3 text-sm">
-            <T k="Plenum {version} is available. <0>See what changed</0>" v={{ version: update.version }} c={[<Link key="0" className="underline" href="/server#update" />]} />
+            <T k="Phrenum {version} is available. <0>See what changed</0>" v={{ version: update.version }} c={[<Link key="0" className="underline" href="/server#update" />]} />
           </p>
         )}
         {!hasModels && (
@@ -133,6 +138,10 @@ async function SignedIn({ user }: { user: User }) {
             </ul>
           </Card>
         )}
+        <Pinned {...pinned} />
+        {projects.length > 0 && !pinned.tasks.length && !pinned.apps.length && (
+          <Tip id="home"><T k="Pin what you use most: a project with the pin on its card, a task with the pin above its chat, an app on the Apps page." /></Tip>
+        )}
         {projects.length === 0 ? (
           <Card className="space-y-3">
             <h2 className="font-semibold"><T k="Get started" /></h2>
@@ -141,10 +150,10 @@ async function SignedIn({ user }: { user: User }) {
                 {hasModels ? <T k={"Model key added."} /> : <Link className="underline" href="/settings"><T k="Add a model key." /></Link>}
               </li>
               <li>
-                <T k="Connect a code host. For GitHub, install your app on the repositories Plenum may use." />
+                <T k="Connect a code host. For GitHub, install your app on the repositories Phrenum may use." />
                 {user.role === "owner" && <> <Link className="underline" href="/setup"><T k="Open the setup guide." /></Link></>}
               </li>
-              <li><T k="Create a project from one of them." /></li>
+              <li><T k="Create a project from one of them, or from a new empty one. Then describe the app you want in its chat." /></li>
             </ol>
             <Button asChild><Link href="/projects/new"><T k="Create your first project" /></Link></Button>
           </Card>

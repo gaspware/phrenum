@@ -1,6 +1,6 @@
 /**
  * A terminal agent (Claude Code, Codex, ...) runs in a container of its own beside a checkout's
- * sandbox: the same image and files, plus the user's saved login for that agent only, which Plenum's
+ * sandbox: the same image and files, plus the user's saved login for that agent only, which Phrenum's
  * agents never get near. Ids here are `<agent>:<checkout>`, so idle stopping and terminals keep them
  * apart from the sandboxes.
  */
@@ -10,7 +10,8 @@ import { claudeConfig, enabledAgents, sandboxConfig, type ClaudeConfig, type San
 import { Docker } from "./docker";
 import { serviceEnv } from "@/lib/environment/catalog";
 import { connectServices, environmentOf, startServices } from "./environment";
-import { dockerFor, machines } from "./placement";
+import { makeRoom } from "./memory";
+import { dockerFor, machines, runnerOf } from "./placement";
 import { createNetwork } from "./egress";
 import { agentNames, hostConfig, KILL_MARKED, KILL_TERMINALS, lifecycle, removed, sandboxNames, TERMINAL, volumeMount } from "./index";
 import * as sandboxUse from "./limit";
@@ -79,7 +80,7 @@ export class ClaudeSandboxes {
       sandboxUse.touch(key);
       return (async () => {
         const docker = await dockerFor(checkout, this.sandbox);
-        await withWriteLock("claude-admission", async () => {
+        await withWriteLock("admission", async () => {
         const running = await this.list(docker, "plenum.claude");
         if (running.includes(key.toLowerCase())) {
           // A redeploy made a new egress service, which has to be attached again.
@@ -89,6 +90,7 @@ export class ClaudeSandboxes {
           return;
         }
         for (const other of sandboxUse.toStop(running, this.claude.maxRunning)) await this.stopOn(docker, other);
+        if (!(await runnerOf(checkout))) await makeRoom(docker, this.claude.memoryBytes);
         await this.create(docker, checkout, agent);
         });
       })();
@@ -153,7 +155,7 @@ export class ClaudeSandboxes {
 
   async stopIdle(): Promise<void> {
     if (!this.claude.enabled && !enabledAgents().length) return;
-    await withWriteLock("claude-admission", async () => {
+    await withWriteLock("admission", async () => {
       for (const docker of await machines(this.sandbox)) {
         for (const key of sandboxUse.idle(await this.list(docker, "plenum.claude"), this.sandbox.idleMs)) await this.stopOn(docker, key);
       }
@@ -170,7 +172,7 @@ export class ClaudeSandboxes {
 
   /** Removes the user's containers of one agent, then its saved login. */
   async signOut(userId: string, agent: AgentId = "claude"): Promise<void> {
-    await withWriteLock("claude-admission", async () => {
+    await withWriteLock("admission", async () => {
       // A computer that is away keeps its login until it is signed out again.
       for (const docker of await machines(this.sandbox)) {
         for (const key of await this.list(docker, `plenum.user=${userId}`, true)) {

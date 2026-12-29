@@ -1,7 +1,9 @@
 import { recordAudit } from "@/lib/audit";
 import { ReauthRequiredError } from "@/lib/auth/tokens";
 import { ChangesError, commitAuthor, commitChanges, diffChanges, discardChanges, type ChangesSandbox } from "@/lib/changes";
+import { withForge } from "@/lib/forges";
 import { github } from "@/lib/github";
+import { githubApp } from "@/lib/github-app";
 import { suggestInBackground } from "@/lib/learned-rules";
 import { diffHash, dropReview } from "@/lib/review";
 import { findProjectRepository, inRepository, repositoryView } from "@/lib/repositories";
@@ -79,7 +81,8 @@ export function POST(request: Request, context: Context) {
     if (!message || message.length > MAX_MESSAGE) return new Response("Invalid message", { status: 400 });
     if (body.paths && !paths(body)) return new Response("Invalid files", { status: 400 });
     if (isRunActive(project.workspace)) return busy();
-    const author = await commitAuthor(db, project.userId, github);
+    const forge = withForge({ db, github, app: githubApp }, project.forge, project.userId);
+    const author = await commitAuthor(db, project.userId, forge.github);
     const commit = await commitChanges(sandbox, project, author, message, paths(body));
     if (!extra) await dropReview(db, project);
     await recordAudit(db, project, "commit", extra ? `${project.repository} ${commit}` : commit, user.login);
